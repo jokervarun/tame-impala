@@ -6,6 +6,11 @@ export const closeAll=()=>document.querySelectorAll('.overlay').forEach(o=>o.cla
 export function toast(m){const t=$('toast');t.textContent=m;t.classList.add('on');clearTimeout(toast.h);toast.h=setTimeout(()=>t.classList.remove('on'),4200)}
 export const openIpod=()=>$('ipod').classList.remove('hidden');
 export function openAlbum(v,from){cur=v;$('album-title').textContent=v.title;$('album-artist').textContent=v.artist;renderCover($('cover'),v);renderDisc($('disc'));
+ const tracks=$('album-tracks');tracks.textContent=sp.state.connected?'Loading album tracks…':'Connect Spotify on the iPod to load and play all 13 songs.';
+ if(sp.state.connected)sp.albumTracks(v.uri).then(items=>{
+  if(cur!==v)return;
+  tracks.replaceChildren(...items.map((t,i)=>row((i+1)+'. '+t.name,Math.floor(t.duration_ms/60000)+':'+String(Math.floor(t.duration_ms/1000)%60).padStart(2,'0'),null,()=>playUri(t.uri))));
+ }).catch(e=>{tracks.textContent='Could not load tracks: '+e.message});
  $('album').classList.remove('hidden');const st=document.querySelector('.album-stage'),b=st.getBoundingClientRect();
  st.style.transition='none';st.style.transform=`translate(${from.x+from.w/2-b.x-b.width/2}px,${from.y+from.h/2-b.y-b.height/2}px) scale(${from.w/b.width})`;
  void st.offsetWidth;st.style.transition='';st.style.transform=''}
