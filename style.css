@@ -23,3 +23,7 @@ body{display:grid;place-items:center}
 .row:hover{background:#3f3072}.row img{width:36px;height:36px;flex:none}
 #toast{position:fixed;left:50%;top:14px;transform:translate(-50%,-80px);background:#ff6fb5;color:#0f0a1e;padding:10px 14px;max-width:90vw;z-index:9;transition:transform .3s;box-shadow:0 0 0 3px #0f0a1e}
 #toast.on{transform:translate(-50%,0)}
+
+.album-tracks{width:min(420px,90vw);max-height:38vh;overflow:auto;margin:16px auto 0;text-align:left;padding:6px;background:#1b1238;border:2px solid #5a1470}
+.album-tracks:empty{display:none}
+.album-tracks .row{font-size:12px;padding:6px 8px}
