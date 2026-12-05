@@ -1,5 +1,5 @@
 // Spotify: Authorization Code + PKCE (no client secret) and the Web Playback SDK. Requires Premium for playback.
-export const CONFIG={clientId:'YOUR_SPOTIFY_CLIENT_ID',redirectUri:location.origin+location.pathname,
+export const CONFIG={clientId:'0b1292bff92a4ef192308971e7b96b97',redirectUri:location.origin+location.pathname,
  scopes:'streaming user-read-email user-read-private user-read-playback-state user-modify-playback-state playlist-read-private user-library-read'};
 const AUTH='https://accounts.spotify.com',API='https://api.spotify.com/v1',KEY='llr_tok';
 export const bus=new EventTarget(),emit=(n,d)=>bus.dispatchEvent(new CustomEvent(n,{detail:d}));
