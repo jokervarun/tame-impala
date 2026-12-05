@@ -1,187 +1,102 @@
-
 <!doctype html>
 <html lang="en">
-
 <head>
-    <meta charset="utf-8">
-
-    <meta
-        name="viewport"
-        content="width=device-width, initial-scale=1, viewport-fit=cover"
-    >
-
-    <meta name="theme-color" content="#17151f">
-
-    <meta
-        name="description"
-        content="Welcome to Little Listening Room — a cozy pixel-art room where you can explore, listen to music and connect Spotify."
-    >
-
-    <title>Little Listening Room</title>
-
-    <!-- CSS files: Both are in the root directory -->
-    <link rel="stylesheet" href="./style.css">
-    <link rel="stylesheet" href="./animations.css">
-
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#0f0a1e">
+  <meta name="description" content="Little Listening Room: a cozy pixel-art room to explore, with a Spotify-powered iPod and vinyl shelf.">
+  <meta property="og:title" content="Little Listening Room">
+  <meta property="og:description" content="Walk around a tiny pixel-art room, pick a record, press play.">
+  <meta property="og:type" content="website">
+  <meta name="twitter:card" content="summary">
+  <title>Little Listening Room</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect width='16' height='16' fill='%23ff6fb5'/%3E%3Ccircle cx='8' cy='8' r='5' fill='%230f0a1e'/%3E%3Ccircle cx='8' cy='8' r='2' fill='%23ff9a3c'/%3E%3C/svg%3E">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Press+Start+2P&family=VT323&display=swap">
+  <link rel="stylesheet" href="./style.css">
+  <link rel="stylesheet" href="./animations.css">
 </head>
-
 <body>
-
-    <!-- Main pixel-art room -->
-    <canvas id="room" width="320" height="180"></canvas>
-
-    <!-- Keyboard and interaction instructions -->
-    <div id="hint">
-        click the vinyl · click the iPod · WASD / arrows to walk ·
-        space = play/pause · esc closes
+  <noscript><p class="noscript">This room needs JavaScript to come alive.</p></noscript>
+  <div id="intro" role="dialog" aria-modal="true" aria-labelledby="intro-title">
+    <div class="intro-card">
+      <p class="intro-eyebrow">A TINY ROOM FOR BIG SONGS</p>
+      <h1 id="intro-title">LITTLE<br>LISTENING<br>ROOM</h1>
+      <p class="intro-sub">Put on your headphones. Walk around. Pick a record.</p>
+      <button class="px-btn" id="intro-enter">ENTER ROOM</button>
     </div>
+  </div>
 
+  <canvas id="room" width="320" height="180" role="img" aria-label="A pixel-art bedroom with a vinyl shelf and a character wearing headphones"></canvas>
 
-    <aside id="weather-panel"><span>OUTSIDE</span><div class="weather-options">
-<button class="weather-btn active" data-weather="day">DAY</button><button class="weather-btn" data-weather="sunrise">SUNRISE</button><button class="weather-btn" data-weather="sunset">SUNSET</button><button class="weather-btn" data-weather="night">NIGHT</button><button class="weather-btn" data-weather="rain">RAIN</button><button class="weather-btn" data-weather="snow">SNOW</button></div></aside>
-    <!-- Album popup -->
-    <section
-        id="album"
-        class="overlay hidden"
-        role="dialog"
-        aria-label="Album view"
-        aria-modal="true"
-    >
+  <p id="hint">
+    <span><kbd>CLICK</kbd> vinyl or iPod</span>
+    <span class="kbd-only"><kbd>WASD</kbd> walk</span>
+    <span class="kbd-only"><kbd>SPACE</kbd> play/pause</span>
+    <span class="kbd-only"><kbd>ESC</kbd> close</span>
+  </p>
 
-        <button class="px-btn close" data-close>
-            CLOSE
-        </button>
+  <button id="np" class="hidden" aria-label="Open music player"><span class="np-dot"></span><span id="np-text"></span></button>
 
-        <div class="album-stage">
+  <aside id="weather-panel" role="group" aria-label="Weather outside the window">
+    <span class="panel-label">OUTSIDE</span>
+    <div class="weather-options">
+      <button class="weather-btn active" data-weather="day" aria-pressed="true">DAY</button>
+      <button class="weather-btn" data-weather="sunrise" aria-pressed="false">SUNRISE</button>
+      <button class="weather-btn" data-weather="sunset" aria-pressed="false">SUNSET</button>
+      <button class="weather-btn" data-weather="night" aria-pressed="false">NIGHT</button>
+      <button class="weather-btn" data-weather="rain" aria-pressed="false">RAIN</button>
+      <button class="weather-btn" data-weather="snow" aria-pressed="false">SNOW</button>
+    </div>
+  </aside>
 
-            <canvas id="disc" width="64" height="64"></canvas>
+  <section id="album" class="overlay hidden" role="dialog" aria-modal="true" aria-labelledby="album-title">
+    <button class="px-btn close" data-close>CLOSE</button>
+    <div class="album-stage">
+      <canvas id="disc" width="64" height="64" aria-hidden="true"></canvas>
+      <canvas id="cover" width="48" height="48" role="img" aria-label="Album cover"></canvas>
+    </div>
+    <div class="meta">
+      <h2 id="album-title"></h2>
+      <p id="album-artist"></p>
+      <button class="px-btn" id="album-play">PLAY FULL ALBUM</button>
+      <div id="album-tracks" class="album-tracks" aria-label="Album tracklist">Connect Spotify to load the tracklist.</div>
+    </div>
+  </section>
 
-            <canvas id="cover" width="48" height="48"></canvas>
-
-        </div>
-
-        <div class="meta">
-
-            <h2 id="album-title"></h2>
-
-            <p id="album-artist"></p>
-
-            <button class="px-btn" id="album-play">
-                PLAY FULL ALBUM
-            </button>
-
-            <div id="album-tracks" class="album-tracks" aria-label="Album tracklist">
-                Connect Spotify to load the 13 songs.
-            </div>
-
-        </div>
-
-    </section>
-
-
-    <!-- iPod popup -->
-    <section
-        id="ipod"
-        class="overlay hidden"
-        role="dialog"
-        aria-label="iPod music player"
-        aria-modal="true"
-    >
-
-        <button class="px-btn close" data-close>
-            CLOSE
-        </button>
-
-        <div class="ipod-body">
-
-            <div class="ipod-brand">LITTLE LISTENING ROOM ✦</div>
-            <!-- iPod display -->
-            <canvas id="ipod-screen" width="96" height="72"></canvas>
-
-            <div class="now-playing-label">NOW PLAYING</div>
-            <!-- iPod controls -->
-            <div class="wheel">
-
-                <button class="px-btn" id="btn-prev">
-                    PREV
-                </button>
-
-                <button class="px-btn" id="btn-next">
-                    NEXT
-                </button>
-
-                <button class="px-btn" id="btn-play">
-                    PLAY
-                </button>
-
-                <button class="px-btn" id="btn-lib">
-                    LIBRARY
-                </button>
-
-                <label class="volume-control wide"><span>VOLUME</span><input id="volume" type="range" min="0" max="100" value="60"><output id="volume-value">60%</output></label>
-                <button class="px-btn wide" id="btn-conn">
-                    CONNECT SPOTIFY
-                </button>
-
-            </div>
-
-        </div>
-
-
-        <!-- Music library -->
-        <div class="browse hidden" id="browse">
-
-            <!-- Library navigation -->
-            <div class="tabs">
-
-                <button class="px-btn" data-tab="pl">
-                    PLAYLISTS
-                </button>
-
-                <button class="px-btn" data-tab="search">
-                    SEARCH
-                </button>
-
-                <button class="px-btn" data-tab="embed">
-                    EMBED
-                </button>
-
-            </div>
-
-            <!-- Search input -->
-            <input
-                id="q"
-                class="hidden"
-                type="search"
-                placeholder="songs, artists, albums"
-                autocomplete="off"
-            >
-
-            <!-- Search and playlist results -->
-            <div id="list"></div>
-
-            <!-- Spotify embed player -->
-            <iframe
-                id="embed"
-                class="hidden"
-                title="Spotify embed"
-                allow="encrypted-media"
-                height="352"
-            ></iframe>
-
-        </div>
-
-    </section>
-
-
-    <!-- Notification messages -->
-    <div id="toast" role="status" aria-live="polite"></div>
-
-
-    <!-- JavaScript entry point -->
-    <!-- main.js imports the other JavaScript modules -->
-    <script type="module" src="./main.js"></script>
-
+  <section id="ipod" class="overlay hidden" role="dialog" aria-modal="true" aria-label="iPod music player">
+    <button class="px-btn close" data-close>CLOSE</button>
+    <div class="ipod-body">
+      <div class="ipod-brand">LITTLE LISTENING ROOM</div>
+      <canvas id="ipod-screen" width="240" height="180" aria-label="iPod display"></canvas>
+      <div class="wheel">
+        <button class="px-btn" id="btn-lib" aria-label="Library">MENU</button>
+        <button class="px-btn" id="btn-prev" aria-label="Previous track">&#9664;&#9664;</button>
+        <button class="px-btn" id="btn-next" aria-label="Next track">&#9654;&#9654;</button>
+        <button class="px-btn" id="btn-play">PLAY</button>
+      </div>
+      <div class="ipod-footer">
+        <label class="volume-control">
+          <span>VOL</span>
+          <input id="volume" type="range" min="0" max="100" value="60" aria-label="Volume">
+          <output id="volume-value" for="volume">60%</output>
+        </label>
+        <button class="px-btn wide" id="btn-conn">CONNECT SPOTIFY</button>
+      </div>
+    </div>
+    <div class="browse hidden" id="browse">
+      <div class="tabs" role="group" aria-label="Library sections">
+        <button class="px-btn" data-tab="pl">PLAYLISTS</button>
+        <button class="px-btn" data-tab="search">SEARCH</button>
+        <button class="px-btn" data-tab="embed">EMBED</button>
+      </div>
+      <input id="q" class="hidden" type="search" placeholder="songs, artists, albums" autocomplete="off" aria-label="Search Spotify">
+      <div id="list"></div>
+      <iframe id="embed" class="hidden" title="Spotify embed" allow="encrypted-media" height="352"></iframe>
+    </div>
+  </section>
+  <div id="toast" role="status" aria-live="polite"></div>
+  <script type="module" src="./main.js"></script>
 </body>
-
 </html>
