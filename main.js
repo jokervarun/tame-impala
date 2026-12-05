@@ -1,4 +1,4 @@
-import {W,H,initRoom,drawBack,drawSky,drawFront,drawAmbient,setWeather} from './room.js';
+import {W,H,initRoom,drawBack,drawSky,drawFront,drawAmbient,setWeather,drawFishTank,feedFish} from './room.js';
 import {createChar,updateChar,drawChar,drawCable} from './character.js';
 import {VINYLS,drawVinyls,vRect} from './vinyl.js';
 import * as sp from './spotify.js';
@@ -29,9 +29,9 @@ function frame(ms){const t=ms/1000,dt=Math.min(.05,t-last);last=t;
  for(const v of VINYLS)if(!v.decor)v.hover+=(((!open&&inR(mx,my,vRect(v)))?1:0)-v.hover)*Math.min(1,dt*12);
  const hotI=!open&&inR(mx,my,{x:ch.x-12,y:ch.y-36,w:16,h:16},5);
  cv.style.cursor=hotI||VINYLS.some(v=>!v.decor&&v.hover>.5)?'pointer':'default';
- drawBack(g);drawSky(g,t);drawFront(g);drawVinyls(g);drawChar(g,ch);drawCable(g,ch);drawAmbient(g,t);renderIpod(t);requestAnimationFrame(frame)}
+ drawBack(g);drawSky(g,t);drawFront(g);drawFishTank(g,t);drawVinyls(g);drawChar(g,ch);drawCable(g,ch);drawAmbient(g,t);renderIpod(t);requestAnimationFrame(frame)}
 document.querySelectorAll('[data-weather]').forEach(b=>b.addEventListener('click',()=>{setWeather(b.dataset.weather);document.querySelectorAll('[data-weather]').forEach(x=>{x.classList.toggle('active',x===b);x.setAttribute('aria-pressed',x===b)})}));
-initRoom();initUI();fit();addEventListener('resize',fit);sp.init();requestAnimationFrame(frame);
+document.getElementById('feed-fish').addEventListener('click',()=>{feedFish();toast('YUMMY! THE FISH ARE EATING 🐟')});\ninitRoom();initUI();fit();addEventListener('resize',fit);sp.init();requestAnimationFrame(frame);
 
 const intro=document.getElementById('intro'),enter=document.getElementById('intro-enter');
 enter.focus();enter.addEventListener('click',()=>intro.classList.add('leaving'));
