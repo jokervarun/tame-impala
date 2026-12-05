@@ -510,6 +510,11 @@ export const prev = () =>
 export const playlists = () =>
     api('/me/playlists?limit=30');
 
+// Load the songs inside an album so the vinyl popup can show its full tracklist.
+export const albumTracks = albumUri =>
+    api('/albums/' + encodeURIComponent(albumUri.split(':').pop()) + '/tracks?limit=50')
+        .then(data => data.items || []);
+
 export const search = query =>
     api(
         '/search?type=track,album,artist&limit=8&q=' +
