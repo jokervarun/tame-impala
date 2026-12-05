@@ -61,3 +61,50 @@ export function drawAmbient(g,t){const f=.5+.5*Math.sin(t*9)*Math.sin(t*2.3);g.s
  g.globalAlpha=.55;for(let i=0;i<5;i++)r(g,C.neon,15,73+((t*5+i*5)|0)%19,6+i*4,1);
  for(const m of motes){g.globalAlpha=.35+.25*Math.sin(t+m.p);r(g,'#ffd9a0',((m.x+t*m.v)%W)|0,(m.y+Math.sin(t*m.f+m.p)*5)|0,1,1)}
  g.restore();g.drawImage(vig.canvas,0,0)}
+
+
+// ── Little aquarium ──────────────────────────────────────────────
+const tank={x:151,y:108,w:58,h:34};
+let lastFeed=-100,feedCount=0;
+export function feedFish(){lastFeed=performance.now()/1000;feedCount++}
+export function drawFishTank(g,t){
+ const {x,y,w,h}=tank;
+ // wooden cabinet and feet
+ r(g,'#00000055',x-3,y+h+12,w+8,4);
+ r(g,'#4e2f1a',x+4,y+h-1,w-8,13);r(g,'#a0683a',x+4,y+h-1,w-8,2);
+ r(g,'#2a1810',x+7,y+h+2,3,10);r(g,'#2a1810',x+w-10,y+h+2,3,10);
+ // tank glass and water
+ r(g,'#17233d',x-2,y-2,w+4,h+4);r(g,'#b8eff0',x,y,w,h);
+ r(g,'#4d9fae',x+2,y+2,w-4,h-4);r(g,'#174b68',x+3,y+8,w-6,h-10);
+ r(g,'#286f83',x+4,y+9,w-8,h-12);
+ // light rays / water shimmer
+ for(let i=0;i<5;i++){const sx=x+5+i*11+Math.sin(t*1.7+i)*2;r(g,'#8ce7dc55',sx,y+4,2,17)}
+ r(g,'#d9ffff',x+2,y+2,w-4,1);r(g,'#e8ffff',x+2,y+2,1,h-4);
+ // gravel and plants
+ r(g,'#d4a66b',x+3,y+h-7,w-6,3);r(g,'#936345',x+3,y+h-4,w-6,2);
+ for(let i=0;i<5;i++){const px=x+7+i*10,ph=7+(i%3)*3;
+  r(g,i%2?'#35b978':'#62d18a',px,y+h-9-ph,2,ph);r(g,'#a0ef9a',px-2,y+h-8-ph,2,4)}
+ // little castle ornament
+ r(g,'#e6a36e',x+25,y+h-14,8,7);r(g,'#f5c18a',x+27,y+h-19,4,5);r(g,'#7d526f',x+26,y+h-20,6,2);r(g,'#f6d7a0',x+28,y+h-12,2,5);
+ // fish swim along looping paths; when fed, they gather near falling food
+ const fed=t-lastFeed<5,foodY=fed?y+5+Math.min(h-13,(t-lastFeed)*8):y+h-8;
+ for(let i=0;i<3;i++){
+  const baseX=x+10+i*15,baseY=y+13+(i%2)*7;
+  let fx=baseX+Math.sin(t*(1.05+i*.13)+i*2)*8;
+  let fy=baseY+Math.sin(t*2+i*2.4)*3;
+  if(fed){fx+=(x+30-fx)*Math.max(0,1-(t-lastFeed)/3)*.65;fy+=(foodY-fy)*Math.max(0,1-(t-lastFeed)/3)*.55}
+  const dir=Math.cos(t*(1.05+i*.13)+i*2)>0?1:-1,fy0=Math.round(fy),fx0=Math.round(fx);
+  const colors=['#ffb34d','#ff79b7','#68e0d0'];
+  r(g,colors[i],fx0-3,fy0-2,6,4);r(g,colors[i],fx0+(dir>0?2:-5),fy0-1,3,2);
+  r(g,'#fff3c4',fx0+(dir>0?1:-2),fy0-1,1,1);r(g,'#18233d',fx0+(dir>0?2:-2),fy0-1,1,1);
+  r(g,'#fff8',fx0-2,fy0-3,2,1);
+ }
+ // bubbles
+ for(let i=0;i<4;i++){const bx=x+8+i*13,by=y+h-11-((t*9+i*7)%19);r(g,'#b9ffffaa',bx,by,1,2);r(g,'#eaffff',bx,by,1,1)}
+ // floating food pellets after pressing the button
+ if(fed){for(let i=0;i<5;i++){const age=t-lastFeed+i*.09;if(age<3){const px=x+23+i*3,py=y+4+Math.min(h-12,age*10);r(g,'#ffcf6a',px,py,2,2);r(g,'#fff0a0',px,py,1,1)}}}
+ // glass reflections and rim
+ r(g,'#eaffff',x-1,y-2,w+2,2);r(g,'#6dbcc8',x-1,y+h-2,w+2,2);
+ r(g,'#ffffff55',x+4,y+4,2,8);r(g,'#ffffff35',x+8,y+4,1,4);
+ r(g,'#20364e',x-2,y-2,2,h+4);r(g,'#20364e',x+w,y-2,2,h+4);
+}
