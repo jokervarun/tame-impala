@@ -30,5 +30,5 @@ function frame(ms){const t=ms/1000,dt=Math.min(.05,t-last);last=t;
  const hotI=!open&&inR(mx,my,{x:ch.x-12,y:ch.y-36,w:16,h:16},5);
  cv.style.cursor=hotI||VINYLS.some(v=>!v.decor&&v.hover>.5)?'pointer':'default';
  drawBack(g);drawSky(g,t);drawFront(g);drawVinyls(g);drawChar(g,ch);drawCable(g,ch);drawAmbient(g,t);renderIpod(t);requestAnimationFrame(frame)}
-document.querySelectorAll('[data-weather]').forEach(b=>b.addEventListener('click',()=>{setWeather(b.dataset.weather);document.querySelectorAll('[data-weather]').forEach(x=>x.classList.toggle('active',x===b))}));
+document.querySelectorAll('[data-weather]').forEach(b=>b.addEventListener('click',()=>{setWeather(b.dataset.weather);document.querySelectorAll('[data-weather]').forEach(x=>{x.classList.toggle('active',x===b);x.setAttribute('aria-pressed',x===b)})}));
 initRoom();initUI();fit();addEventListener('resize',fit);sp.init();requestAnimationFrame(frame);
