@@ -1,6 +1,8 @@
 export const W=320,H=180;
 export const C={ink:'#0f0a1e',wall:'#33265e',wallL:'#3f3072',wallD:'#2a1f4d',wood:'#7a4b2a',woodD:'#4e2f1a',woodL:'#a0683a',floor:'#6b4535',floorD:'#573729',pink:'#ff6fb5',orange:'#ff9a3c',neon:'#5ff2e6',cream:'#e8d8b8'};
 export const IPOD={x:218,y:123,w:10,h:15};
+let weather='day';
+export const setWeather=value=>{weather=value};
 export const rect=(g,c,x,y,w,h)=>{g.fillStyle=c;g.fillRect(x,y,w,h)};const r=rect;
 const mk=()=>{const c=document.createElement('canvas');c.width=W;c.height=H;const g=c.getContext('2d');g.imageSmoothingEnabled=false;return g};
 const WIN={x:28,y:18,w:48,h:44};let back,front,vig;
@@ -44,16 +46,14 @@ function paintFront(g){const {x,y,w,h}=WIN;
 export const drawBack=g=>g.drawImage(back.canvas,0,0);
 export const drawFront=g=>g.drawImage(front.canvas,0,0);
 export function drawSky(g,t){const {x,y,w,h}=WIN;
- ['#0a1033','#14194d','#241c5c','#3a2468'].forEach((c,i)=>r(g,c,x,y+i*11,w,11));
- stars.forEach(s=>{const a=Math.sin(t*2+s.p);r(g,a>.3?'#fff':a>-.5?'#9aa8ff':'#4a5390',s.x,s.y,1,1)});
- r(g,C.cream,x+36,y+6,5,5);r(g,'#14194d',x+38,y+6,3,2);
- city.forEach(b=>{r(g,'#0b0720',x+b.x,y+h-b.h,6,b.h);b.l.forEach((l,i)=>{if(l>.45)r(g,((l*50+t*.3)|0)%7?'#ffcf6a':'#7a5a3a',x+b.x+1+(i%2)*3,y+h-b.h+2+(i>>1)*4,1,2)})})}
-export function drawIpod(g,t,mode,hot){const {x,y}=IPOD;
- if(hot)r(g,C.pink,x-1,y-1,12,17);
- r(g,'#222',x+3,y-1,2,1);r(g,'#d8d8e4',x,y,10,15);r(g,'#8a8aa0',x+9,y,1,15);r(g,'#1a1a28',x+1,y+1,8,6);
- if(mode){r(g,mode==2?'#b8e0a8':'#7a9a78',x+2,y+2,6,4);
-  if(mode==2){r(g,'#1a2a1a',x+4,y+2,1,4);r(g,'#1a2a1a',x+5,y+3,1,2)}else{r(g,'#1a2a1a',x+3,y+3,1,2);r(g,'#1a2a1a',x+6,y+3,1,2)}}
- r(g,'#a8a8bc',x+2,y+9,6,5);r(g,'#d8d8e4',x+4,y+11,2,2)}
+ const palettes={day:['#78c8ed','#9cdbf2','#c2e8f4','#e2f5f7'],sunrise:['#513b78','#d16b86','#f5a36d','#ffcf91'],sunset:['#49366e','#a64e78','#ed8068','#ffc078'],night:['#080d29','#111943','#1c2454','#30336b'],rain:['#34445e','#465b75','#596e84','#71879a'],snow:['#687d9d','#8da9c4','#b6cadc','#dce7ee']};
+ (palettes[weather]||palettes.day).forEach((c,i)=>r(g,c,x,y+i*11,w,11));
+ if(weather==='day'){r(g,'#ffe78a',x+34,y+5,8,8);r(g,'#fff2b0',x+35,y+5,5,5)}
+ if(weather==='sunrise'||weather==='sunset'){r(g,'#ffd58b',x+30,y+20,12,12);r(g,'#fff0b0',x+32,y+22,8,8)}
+ if(weather==='night'){r(g,'#e6edff',x+35,y+6,7,7);r(g,'#111943',x+38,y+4,7,7);stars.forEach(s=>r(g,'#fff',s.x,s.y,1,1))}
+ city.forEach(b=>{r(g,'#0b0720',x+b.x,y+h-b.h,6,b.h);b.l.forEach((l,i)=>{if(l>.45)r(g,((l*50+t*.3)|0)%7?'#ffcf6a':'#7a5a3a',x+b.x+1+(i%2)*3,y+h-b.h+2+(i>>1)*4,1,2)})});
+ if(weather==='rain'||weather==='snow')for(let i=0;i<30;i++){const px=(i*17+t*(weather==='rain'?42:8))%w,py=y+((i*23+t*(weather==='rain'?85:18))%h);r(g,weather==='rain'?'#d9efff':'#fff',x+px,py,weather==='rain'?1:2,weather==='rain'?4:2)}
+}
 export function drawAmbient(g,t){const f=.5+.5*Math.sin(t*9)*Math.sin(t*2.3);g.save();
  for(let k=1;k<=7;k++){g.globalAlpha=.035+.012*f;r(g,C.orange,102-k*7,84-k*7,k*14,k*14)}
  g.globalAlpha=.05+.03*Math.sin(t*3);r(g,C.neon,6,66,44,36);
