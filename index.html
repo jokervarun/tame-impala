@@ -4,7 +4,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>CURRENTS — Generative Experience</title>
+<title>CURRENTS — Pixel Motion</title>
 
 <style>
 * {
@@ -17,7 +17,8 @@ html, body {
     width: 100%;
     height: 100%;
     overflow: hidden;
-    background: #0b0711;
+    background: #090711;
+    font-family: Arial, sans-serif;
 }
 
 body {
@@ -27,875 +28,438 @@ body {
 }
 
 canvas {
-    display: block;
     width: min(100vw, 100vh);
     height: min(100vw, 100vh);
+    display: block;
+    image-rendering: pixelated;
 }
 
-.controls {
+.panel {
     position: fixed;
     bottom: 22px;
     left: 50%;
     transform: translateX(-50%);
     display: flex;
-    gap: 8px;
-    z-index: 5;
-    font-family: Arial, sans-serif;
+    align-items: center;
+    gap: 18px;
+    padding: 13px 18px;
+    background: rgba(15, 10, 24, 0.88);
+    border: 1px solid rgba(210, 175, 230, 0.18);
+    backdrop-filter: blur(12px);
+    color: #d9c5e7;
+    z-index: 10;
 }
 
-.controls button {
-    padding: 9px 17px;
-    border: 1px solid rgba(220,190,240,0.25);
-    background: rgba(15,9,25,0.78);
-    color: #bdaacb;
-    font-size: 10px;
+.control {
+    display: flex;
+    flex-direction: column;
+    gap: 7px;
+}
+
+.control label {
+    font-size: 9px;
     letter-spacing: 2px;
+    color: #aa91bd;
+}
+
+button {
+    background: transparent;
+    border: 1px solid #594366;
+    padding: 8px 13px;
+    color: #d8bce9;
+    font-size: 9px;
+    letter-spacing: 1.5px;
     cursor: pointer;
-    transition: 0.3s;
-    backdrop-filter: blur(8px);
 }
 
-.controls button:hover,
-.controls button.active {
-    color: #fff;
-    border-color: #d9a9ec;
-    background: rgba(100,55,125,0.35);
+button.active {
+    background: #533563;
+    color: white;
 }
 
-.hint {
+input[type="range"] {
+    width: 115px;
+    accent-color: #c18cdb;
+    cursor: pointer;
+}
+
+.value {
+    font-size: 10px;
+    color: #e9c7fa;
+}
+
+.loading {
     position: fixed;
-    bottom: 65px;
-    left: 50%;
-    transform: translateX(-50%);
-    color: rgba(220,200,230,0.4);
-    font: 9px Arial, sans-serif;
-    letter-spacing: 2px;
-    white-space: nowrap;
-    pointer-events: none;
+    color: #d6b9e9;
+    font-size: 11px;
+    letter-spacing: 3px;
+    z-index: 20;
 }
 
+@media(max-width: 500px) {
+    .panel {
+        width: 94%;
+        justify-content: center;
+        gap: 12px;
+        padding: 11px;
+    }
+
+    input[type="range"] {
+        width: 75px;
+    }
+}
 </style>
 </head>
 
 <body>
 
-<canvas id="canvas"></canvas>
+<div class="loading" id="loading">LOADING CURRENTS...</div>
 
-<div class="hint" id="hint">
-    MOVE YOUR MOUSE TO DISTORT THE WAVES
-</div>
+<canvas id="screen"></canvas>
 
-<div class="controls">
-    <button id="autoBtn">AUTO</button>
-    <button id="interactiveBtn" class="active">INTERACTIVE</button>
+<div class="panel">
+
+    <div class="control">
+        <label>PIXEL SIZE</label>
+        <input
+            id="pixelSlider"
+            type="range"
+            min="70"
+            max="320"
+            value="180"
+            step="10"
+        >
+        <span class="value" id="pixelValue">180 × 180</span>
+    </div>
+
+    <div class="control">
+        <label>MOTION</label>
+        <button id="motionBtn" class="active">
+            ON
+        </button>
+    </div>
+
+    <div class="control">
+        <label>STYLE</label>
+        <button id="styleBtn">
+            PIXEL
+        </button>
+    </div>
+
 </div>
 
 <script>
 
-// =====================================================
-// 1. INITIALIZATION
-// =====================================================
+// ============================================
+// 1. CANVAS SETUP
+// ============================================
 
-const canvas = document.getElementById("canvas");
+const canvas = document.getElementById("screen");
 const ctx = canvas.getContext("2d", {
     alpha: false
 });
 
-const N = 720;
+const SIZE = 720;
 
-canvas.width = N;
-canvas.height = N;
+canvas.width = SIZE;
+canvas.height = SIZE;
 
-const image = ctx.createImageData(N, N);
-const pixels = image.data;
+// Low resolution canvas
+const buffer = document.createElement("canvas");
+const bctx = buffer.getContext("2d", {
+    willReadFrequently: true
+});
 
+// Original image
+const artwork = new Image();
+artwork.src = "currents.webp";
+
+let loaded = false;
+let motionEnabled = true;
+let pixelMode = true;
+
+let resolution = 180;
 let time = 0;
-let mode = "interactive";
-
-const mouse = {
-    x: 0,
-    y: 0,
-    tx: 0,
-    ty: 0
-};
-
-// Sphere coordinates
-const SX = 0.545;
-const SY = 0.625;
-const SR = 0.118;
-
-
-// =====================================================
-// 2. COLOR PALETTE
-// =====================================================
-
-const COLORS = {
-    dark: [13, 7, 22],
-    shadow: [39, 25, 57],
-    purple: [105, 69, 139],
-    pink: [226, 177, 217],
-    white: [248, 226, 245]
-};
-
-
-// =====================================================
-// 3. PRECOMPUTED PIXEL DATA
-// =====================================================
-
-const U = new Float32Array(N * N);
-const V = new Float32Array(N * N);
-const BASE = new Float32Array(N * N);
-const VIGNETTE = new Float32Array(N * N);
-
-for (let y = 0; y < N; y++) {
-
-    for (let x = 0; x < N; x++) {
-
-        const i = y * N + x;
-
-        const u = x / N;
-        const v = y / N;
-
-        U[i] = u;
-        V[i] = v;
-
-        const a = u - 0.5;
-        const b = v - 0.5;
-
-        // Curved topographic base field
-        BASE[i] =
-            145 * v +
-            66 * u +
-            28 * (a * a + b * b) -
-            18 * Math.sin(u * 3.1) * v;
-
-        // Edge darkening
-        const dx = u - 0.5;
-        const dy = v - 0.5;
-
-        const distance = Math.sqrt(dx * dx + dy * dy);
-
-        const vignette = Math.min(
-            1,
-            Math.max(0, (distance - 0.42) / 0.34)
-        );
-
-        VIGNETTE[i] =
-            1 - 0.68 * vignette * vignette *
-            (3 - 2 * vignette);
-    }
-}
-
-
-// =====================================================
-// 4. MOUSE AND TOUCH INPUT
-// =====================================================
-
-function updatePointer(clientX, clientY) {
-
-    const rect = canvas.getBoundingClientRect();
-
-    const size = Math.min(rect.width, rect.height);
-
-    const left = rect.left + (rect.width - size) / 2;
-    const top = rect.top + (rect.height - size) / 2;
-
-    mouse.tx = Math.max(-0.5, Math.min(
-        0.5,
-        (clientX - left) / size - 0.5
-    ));
-
-    mouse.ty = Math.max(-0.5, Math.min(
-        0.5,
-        (clientY - top) / size - 0.5
-    ));
-}
-
-window.addEventListener("mousemove", e => {
-    updatePointer(e.clientX, e.clientY);
-});
-
-window.addEventListener("touchmove", e => {
-
-    if (!e.touches.length) return;
-
-    updatePointer(
-        e.touches[0].clientX,
-        e.touches[0].clientY
-    );
-
-}, { passive: true });
-
-window.addEventListener("touchend", () => {
-    mouse.tx = 0;
-    mouse.ty = 0;
-});
-
-
-// =====================================================
-// 5. SPHERE MOVEMENT
-// =====================================================
-
-function getSpherePosition(t) {
-
-    let sx = SX;
-    let sy = SY;
-
-    if (mode === "interactive") {
-
-        sx += mouse.x * 0.035;
-        sy += mouse.y * 0.035;
-
-    } else {
-
-        sx += Math.sin(t * 0.42) * 0.012;
-        sy += Math.cos(t * 0.55) * 0.009;
-
-    }
-
-    return { sx, sy };
-}
-
-
-// =====================================================
-// 6. WAVE FIELD
-// =====================================================
-
-function getWave(u, v, sx, sy, t) {
-
-    const dx = u - sx;
-    const dy = v - sy;
-
-    const d2 = dx * dx + dy * dy;
-    const d = Math.sqrt(d2);
-
-    // Stronger deformation towards bottom-right
-    const strength =
-        Math.max(0, v - 0.34) *
-        (0.6 + u * 0.8);
-
-    // Multiple interacting wave distortions
-    const warp =
-        strength * (
-            0.36 * Math.sin(u * 17 + v * 10 + t * 0.65) +
-            0.25 * Math.sin(u * 10 - v * 16 - t * 0.5) +
-            0.15 * Math.sin(u * 28 + v * 4 + t * 0.8)
-        );
-
-    // Waves pushed around the sphere
-    const influence = Math.exp(-d2 / 0.025);
-
-    const ripple =
-        influence *
-        0.36 *
-        Math.sin(d * 135 - t * 2.0);
-
-    // Dense compression close to the sphere
-    const pool =
-        Math.exp(-d2 / 0.0028) * 0.45;
-
-    // Interactive mouse distortion
-    let mouseWarp = 0;
-
-    if (mode === "interactive") {
-
-        const mdx = u - (SX + mouse.x * 0.035);
-        const mdy = v - (SY + mouse.y * 0.035);
-
-        const md = Math.sqrt(mdx * mdx + mdy * mdy);
-
-        mouseWarp =
-            Math.exp(-md * md / 0.012) *
-            Math.sin(md * 90 - t) * 0.14;
-    }
-
-    const phase =
-        BASE[Math.min(N * N - 1,
-            Math.floor(v * N) * N +
-            Math.min(N - 1, Math.floor(u * N))
-        )] +
-        warp +
-        ripple +
-        pool +
-        mouseWarp +
-        t * 0.16;
-
-    return {
-        phase,
-        distance: d,
-        d2
-    };
-}
-
-
-// =====================================================
-// 7. SMOOTH TOPOGRAPHIC BACKGROUND
-// =====================================================
-
-function drawBackground(sx, sy, t) {
-
-    for (let i = 0, k = 0; i < N * N; i++, k += 4) {
-
-        const u = U[i];
-        const v = V[i];
-
-        const dx = u - sx;
-        const dy = v - sy;
-
-        const d2 = dx * dx + dy * dy;
-        const d = Math.sqrt(d2);
-
-        const strength =
-            Math.max(0, v - 0.34) *
-            (0.6 + u * 0.8);
-
-        const warp =
-            strength * (
-                0.36 * Math.sin(u * 17 + v * 10 + t * 0.65) +
-                0.25 * Math.sin(u * 10 - v * 16 - t * 0.5) +
-                0.15 * Math.sin(u * 28 + v * 4 + t * 0.8)
-            );
-
-        const influence = Math.exp(-d2 / 0.025);
-
-        const ripple =
-            influence * 0.36 *
-            Math.sin(d * 135 - t * 2);
-
-        const pool =
-            Math.exp(-d2 / 0.0028) * 0.45;
-
-        let mouseWarp = 0;
-
-        if (mode === "interactive") {
-
-            const mdx = u - (SX + mouse.x * 0.035);
-            const mdy = v - (SY + mouse.y * 0.035);
-
-            const md = Math.sqrt(mdx * mdx + mdy * mdy);
-
-            mouseWarp =
-                Math.exp(-md * md / 0.012) *
-                Math.sin(md * 90 - t) * 0.14;
-        }
-
-        const phase =
-            BASE[i] + warp + ripple +
-            pool + mouseWarp + t * 0.16;
-
-        // Contour ridges
-        const wave =
-            0.5 + 0.5 * Math.cos(phase * Math.PI * 2);
-
-        const ridge = Math.pow(wave, 7);
-
-        const shadow = Math.pow(1 - wave, 3);
-
-        let r =
-            COLORS.dark[0] +
-            ridge * (COLORS.pink[0] - COLORS.dark[0]);
-
-        let g =
-            COLORS.dark[1] +
-            ridge * (COLORS.pink[1] - COLORS.dark[1]);
-
-        let b =
-            COLORS.dark[2] +
-            ridge * (COLORS.pink[2] - COLORS.dark[2]);
-
-        // Purple valley shading
-        r += shadow * 20;
-        g += shadow * 10;
-        b += shadow * 29;
-
-        // Sphere shadow halo
-        const halo =
-            1 - 0.58 *
-            Math.exp(
-                -Math.pow((d - SR * 1.08) / 0.025, 2)
-            );
-
-        const f = VIGNETTE[i] * halo;
-
-        pixels[k] = Math.min(255, r * f);
-        pixels[k + 1] = Math.min(255, g * f);
-        pixels[k + 2] = Math.min(255, b * f);
-        pixels[k + 3] = 255;
-    }
-
-    ctx.putImageData(image, 0, 0);
-}
-
-
-// =====================================================
-// 8. ASCII CHARACTER LAYER
-// =====================================================
-
-const chars =
-    "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ" +
-    "@#$%&*+=<>/\\{}[]~^";
-
-function randomChar(x, y) {
-
-    const value =
-        Math.sin(x * 127.1 + y * 311.7) * 43758.5453;
-
-    return chars[
-        Math.floor((value - Math.floor(value)) * chars.length)
-    ];
-}
-
-function drawASCII(sx, sy, t) {
-
-    const stepX = 7;
-    const stepY = 7;
-
-    ctx.save();
-
-    ctx.font = "6.5px monospace";
-    ctx.textBaseline = "middle";
-    ctx.textAlign = "center";
-
-    for (let y = 0; y < N; y += stepY) {
-
-        for (let x = 0; x < N; x += stepX) {
-
-            const u = x / N;
-            const v = y / N;
-
-            const dx = u - sx;
-            const dy = v - sy;
-
-            const d2 = dx * dx + dy * dy;
-
-            // Keep sphere clear
-            if (d2 < SR * SR * 1.12) continue;
-
-            const strength =
-                Math.max(0, v - 0.34) *
-                (0.6 + u * 0.8);
-
-            const warp =
-                strength * (
-                    0.36 * Math.sin(u * 17 + v * 10 + t * 0.65) +
-                    0.25 * Math.sin(u * 10 - v * 16 - t * 0.5) +
-                    0.15 * Math.sin(u * 28 + v * 4 + t * 0.8)
-                );
-
-            const d = Math.sqrt(d2);
-
-            const ripple =
-                Math.exp(-d2 / 0.025) *
-                0.36 *
-                Math.sin(d * 135 - t * 2);
-
-            const pool =
-                Math.exp(-d2 / 0.0028) * 0.45;
-
-            const phase =
-                BASE[y * N + x] +
-                warp + ripple + pool + t * 0.16;
-
-            const wave =
-                0.5 + 0.5 * Math.cos(phase * Math.PI * 2);
-
-            const ridge = Math.pow(wave, 7);
-
-            // Draw characters mostly along bright contours
-            if (ridge < 0.18) continue;
-
-            const ch = randomChar(x, y);
-
-            const alpha = Math.min(
-                0.56,
-                ridge * 0.58
-            );
-
-            ctx.fillStyle =
-                `rgba(235,198,232,${alpha})`;
-
-            ctx.fillText(ch, x, y);
-        }
-    }
-
-    ctx.restore();
-}
-
-
-// =====================================================
-// 9. NEON RIBBON
-// =====================================================
-
-function drawRibbon(pts, gradient, width, glow) {
-
-    ctx.save();
-
-    ctx.beginPath();
-
-    ctx.moveTo(pts[0] * N, pts[1] * N);
-
-    ctx.bezierCurveTo(
-        pts[2] * N,
-        pts[3] * N,
-        pts[4] * N,
-        pts[5] * N,
-        pts[6] * N,
-        pts[7] * N
-    );
-
-    ctx.lineCap = "round";
-    ctx.lineJoin = "round";
-
-    // Dark outline
-    ctx.strokeStyle = "#130a18";
-    ctx.lineWidth = width * 2.5;
-    ctx.stroke();
-
-    // Neon glow
-    ctx.shadowColor = glow;
-    ctx.shadowBlur = 16;
-
-    ctx.strokeStyle = gradient;
-    ctx.lineWidth = width;
-    ctx.stroke();
-
-    // Highlight
-    ctx.shadowBlur = 0;
-    ctx.strokeStyle = "rgba(255,200,205,0.55)";
-    ctx.lineWidth = 1.2;
-    ctx.stroke();
-
-    ctx.restore();
-}
-
-
-function drawRibbons(t) {
-
-    const pulse = 1 + Math.sin(t * 1.7) * 0.035;
-
-    // Upper red ribbon
-    const upper = ctx.createLinearGradient(
-        0, 0, N * 0.48, N * 0.6
-    );
-
-    upper.addColorStop(0, "#ff303c");
-    upper.addColorStop(0.55, "#ff244f");
-    upper.addColorStop(1, "#e90068");
-
-    drawRibbon(
-        [0.015, -0.02,
-         0.15, 0.17,
-         0.34, 0.42,
-         0.455, 0.545],
-        upper,
-        N * 0.0075 * pulse,
-        "#ff174e"
-    );
-
-    // Lower pink/orange/yellow ribbon
-    const lower = ctx.createLinearGradient(
-        N * 0.58, N * 0.7,
-        N * 0.81, N
-    );
-
-    lower.addColorStop(0, "#ed006a");
-    lower.addColorStop(0.32, "#ff3c51");
-    lower.addColorStop(0.62, "#ff9b26");
-    lower.addColorStop(1, "#ffe45a");
-
-    drawRibbon(
-        [0.58, 0.68,
-         0.65, 0.76,
-         0.71, 0.81,
-         0.755, 0.87],
-        lower,
-        N * 0.009 * pulse,
-        "#ff593c"
-    );
-
-    drawRibbon(
-        [0.755, 0.87,
-         0.79, 0.91,
-         0.81, 0.97,
-         0.82, 1.04],
-        lower,
-        N * 0.010 * pulse,
-        "#ffa42b"
-    );
-}
-
-
-// =====================================================
-// 10. CHROME SPHERE
-// =====================================================
-
-function drawSphere(cx, cy, r, t) {
-
-    cy += Math.sin(t * 0.85) * 1.5;
-
-    ctx.save();
-
-    ctx.translate(cx, cy);
-
-    // Contact shadow
-    ctx.beginPath();
-
-    ctx.ellipse(
-        0,
-        r * 0.94,
-        r * 1.13,
-        r * 0.22,
-        0,
-        0,
-        Math.PI * 2
-    );
-
-    ctx.fillStyle = "rgba(0,0,0,0.65)";
-    ctx.filter = "blur(9px)";
-    ctx.fill();
-    ctx.filter = "none";
-
-    // Metallic base
-    const metal = ctx.createRadialGradient(
-        -r * 0.34,
-        -r * 0.46,
-        r * 0.025,
-        r * 0.08,
-        r * 0.12,
-        r * 1.2
-    );
-
-    metal.addColorStop(0, "#ffffff");
-    metal.addColorStop(0.12, "#f0f0f2");
-    metal.addColorStop(0.28, "#c6c7ce");
-    metal.addColorStop(0.46, "#8b8c94");
-    metal.addColorStop(0.65, "#50505a");
-    metal.addColorStop(0.84, "#24212a");
-    metal.addColorStop(1, "#09070e");
-
-    ctx.beginPath();
-    ctx.arc(0, 0, r, 0, Math.PI * 2);
-
-    ctx.fillStyle = metal;
-    ctx.fill();
-
-    // Reflections clipped to sphere
-    ctx.save();
-
-    ctx.beginPath();
-    ctx.arc(0, 0, r, 0, Math.PI * 2);
-    ctx.clip();
-
-    // Purple lower reflection
-    const purple = ctx.createLinearGradient(
-        0, r * 0.1,
-        0, r
-    );
-
-    purple.addColorStop(
-        0,
-        "rgba(100,55,145,0)"
-    );
-
-    purple.addColorStop(
-        0.6,
-        "rgba(110,70,160,0.12)"
-    );
-
-    purple.addColorStop(
-        1,
-        "rgba(130,75,190,0.58)"
-    );
-
-    ctx.fillStyle = purple;
-    ctx.fillRect(-r, -r, r * 2, r * 2);
-
-    // Animated white reflection
-    const shift = Math.sin(t * 0.8) * r * 0.12;
-
-    const shine = ctx.createRadialGradient(
-        -r * 0.34 + shift,
-        -r * 0.46,
-        0,
-        -r * 0.34,
-        -r * 0.46,
-        r * 0.75
-    );
-
-    shine.addColorStop(
-        0,
-        "rgba(255,255,255,0.82)"
-    );
-
-    shine.addColorStop(
-        0.24,
-        "rgba(255,255,255,0.22)"
-    );
-
-    shine.addColorStop(
-        1,
-        "rgba(255,255,255,0)"
-    );
-
-    ctx.fillStyle = shine;
-    ctx.fillRect(-r, -r, r * 2, r * 2);
-
-    // Red ribbon reflection
-    ctx.beginPath();
-
-    ctx.moveTo(-r * 0.9, -r * 0.28);
-
-    ctx.quadraticCurveTo(
-        -r * 0.45,
-        r * 0.12,
-        -r * 0.05,
-        r * 0.58
-    );
-
-    ctx.strokeStyle = "rgba(255,45,95,0.42)";
-    ctx.lineWidth = 2.5;
-    ctx.stroke();
-
-    ctx.restore();
-
-    // Sphere edge
-    ctx.beginPath();
-    ctx.arc(0, 0, r, 0, Math.PI * 2);
-
-    ctx.strokeStyle = "rgba(255,255,255,0.3)";
-    ctx.lineWidth = 1;
-    ctx.stroke();
-
-    ctx.restore();
-}
-
-
-// =====================================================
-// 11. ALBUM TYPOGRAPHY
-// =====================================================
-
-function drawText() {
-
-    ctx.save();
-
-    ctx.font = "bold 10px Arial, sans-serif";
-
-    ctx.fillStyle = "#e9ce63";
-
-    ctx.shadowColor = "#e9ce63";
-    ctx.shadowBlur = 3;
-
-    ctx.textBaseline = "middle";
-
-    ctx.textAlign = "left";
-
-    ctx.fillText(
-        "TAME IMPALA",
-        N * 0.025,
-        N * 0.037
-    );
-
-    ctx.textAlign = "right";
-
-    ctx.fillText(
-        "CURRENTS",
-        N * 0.975,
-        N * 0.037
-    );
-
-    ctx.restore();
-}
-
-
-// =====================================================
-// 12. MODE CONTROLS
-// =====================================================
-
-const autoBtn = document.getElementById("autoBtn");
-const interactiveBtn = document.getElementById("interactiveBtn");
-const hint = document.getElementById("hint");
-
-function setMode(newMode) {
-
-    mode = newMode;
-
-    autoBtn.classList.toggle(
-        "active",
-        mode === "auto"
-    );
-
-    interactiveBtn.classList.toggle(
-        "active",
-        mode === "interactive"
-    );
-
-    hint.textContent =
-        mode === "auto"
-        ? "AUTOMATIC FLUID MOTION"
-        : "MOVE YOUR MOUSE TO DISTORT THE WAVES";
-}
-
-autoBtn.addEventListener("click", () => {
-    setMode("auto");
-});
-
-interactiveBtn.addEventListener("click", () => {
-    setMode("interactive");
-});
-
-
-// =====================================================
-// 13. MAIN ANIMATION LOOP
-// =====================================================
-
 let previousTime = 0;
 
-function animate(timestamp) {
 
-    requestAnimationFrame(animate);
+// ============================================
+// 2. LOAD ORIGINAL ARTWORK
+// ============================================
 
-    // Limit animation to approximately 60 FPS
-    if (timestamp - previousTime < 16) return;
+artwork.onload = () => {
 
-    const delta = Math.min(
-        (timestamp - previousTime) / 1000,
-        0.04
+    loaded = true;
+
+    document.getElementById("loading").style.display = "none";
+
+    buffer.width = resolution;
+    buffer.height = resolution;
+
+    draw();
+};
+
+artwork.onerror = () => {
+
+    document.getElementById("loading").textContent =
+        "IMAGE NOT FOUND — ADD currents.webp";
+
+};
+
+
+// ============================================
+// 3. PIXELATION ENGINE
+// ============================================
+
+function updateBuffer() {
+
+    buffer.width = resolution;
+    buffer.height = resolution;
+
+    bctx.imageSmoothingEnabled = true;
+    bctx.imageSmoothingQuality = "high";
+
+    bctx.clearRect(
+        0, 0,
+        resolution,
+        resolution
     );
+
+    bctx.drawImage(
+        artwork,
+        0, 0,
+        resolution,
+        resolution
+    );
+}
+
+
+// ============================================
+// 4. DRAW PIXELATED ARTWORK
+// ============================================
+
+function drawArtwork(t) {
+
+    const zoom = motionEnabled
+        ? 1 + Math.sin(t * 0.45) * 0.003
+        : 1;
+
+    const driftX = motionEnabled
+        ? Math.sin(t * 0.3) * 1.5
+        : 0;
+
+    const driftY = motionEnabled
+        ? Math.cos(t * 0.4) * 1.5
+        : 0;
+
+    const drawSize = SIZE * zoom;
+
+    const x = (SIZE - drawSize) / 2 + driftX;
+    const y = (SIZE - drawSize) / 2 + driftY;
+
+    // Nearest-neighbour scaling creates hard pixel edges
+    ctx.imageSmoothingEnabled = false;
+
+    ctx.drawImage(
+        buffer,
+        x, y,
+        drawSize,
+        drawSize
+    );
+
+    // Subtle animated light sweep
+    if (motionEnabled) {
+
+        ctx.save();
+
+        ctx.globalCompositeOperation = "soft-light";
+
+        const sweepPosition =
+            ((t * 0.055) % 1.4) - 0.2;
+
+        const gradient = ctx.createLinearGradient(
+            SIZE * sweepPosition,
+            0,
+            SIZE * (sweepPosition + 0.3),
+            SIZE
+        );
+
+        gradient.addColorStop(
+            0,
+            "rgba(255,255,255,0)"
+        );
+
+        gradient.addColorStop(
+            0.5,
+            "rgba(255,210,245,0.13)"
+        );
+
+        gradient.addColorStop(
+            1,
+            "rgba(255,255,255,0)"
+        );
+
+        ctx.fillStyle = gradient;
+
+        ctx.fillRect(0, 0, SIZE, SIZE);
+
+        ctx.restore();
+    }
+
+    // Subtle film-like pixel glow
+    ctx.save();
+
+    ctx.globalCompositeOperation = "screen";
+
+    const glow = ctx.createRadialGradient(
+        SIZE * 0.5,
+        SIZE * 0.55,
+        SIZE * 0.1,
+        SIZE * 0.5,
+        SIZE * 0.55,
+        SIZE * 0.75
+    );
+
+    glow.addColorStop(
+        0,
+        "rgba(170,100,210,0.035)"
+    );
+
+    glow.addColorStop(
+        1,
+        "rgba(0,0,0,0)"
+    );
+
+    ctx.fillStyle = glow;
+    ctx.fillRect(0, 0, SIZE, SIZE);
+
+    ctx.restore();
+}
+
+
+// ============================================
+// 5. ORIGINAL QUALITY MODE
+// ============================================
+
+function drawOriginal(t) {
+
+    ctx.imageSmoothingEnabled = true;
+
+    const zoom = motionEnabled
+        ? 1 + Math.sin(t * 0.45) * 0.003
+        : 1;
+
+    const drawSize = SIZE * zoom;
+
+    const x = (SIZE - drawSize) / 2;
+    const y = (SIZE - drawSize) / 2;
+
+    ctx.drawImage(
+        artwork,
+        x, y,
+        drawSize,
+        drawSize
+    );
+}
+
+
+// ============================================
+// 6. ANIMATION
+// ============================================
+
+function draw(timestamp = 0) {
+
+    requestAnimationFrame(draw);
+
+    if (!loaded) return;
+
+    const delta = previousTime
+        ? Math.min((timestamp - previousTime) / 1000, 0.05)
+        : 0;
 
     previousTime = timestamp;
 
-    // Smooth mouse movement
-    mouse.x += (mouse.tx - mouse.x) * 0.055;
-    mouse.y += (mouse.ty - mouse.y) * 0.055;
+    if (motionEnabled) {
+        time += delta;
+    }
 
-    // Time-based animation
-    time += delta;
+    ctx.fillStyle = "#090711";
+    ctx.fillRect(0, 0, SIZE, SIZE);
 
-    // Current sphere position
-    const { sx, sy } = getSpherePosition(time);
-
-    // Background
-    const bg = ctx.createLinearGradient(
-        0, 0, N, N
-    );
-
-    bg.addColorStop(0, "#100a19");
-    bg.addColorStop(0.5, "#1a1125");
-    bg.addColorStop(1, "#090610");
-
-    ctx.fillStyle = bg;
-    ctx.fillRect(0, 0, N, N);
-
-    // Render order matters
-    drawBackground(sx, sy, time);
-    drawASCII(sx, sy, time);
-    drawRibbons(time);
-    drawSphere(sx * N, sy * N, SR * N, time);
-    drawText();
+    if (pixelMode) {
+        drawArtwork(time);
+    } else {
+        drawOriginal(time);
+    }
 }
 
-requestAnimationFrame(animate);
+
+// ============================================
+// 7. PIXEL DENSITY CONTROL
+// ============================================
+
+const slider = document.getElementById("pixelSlider");
+const pixelValue = document.getElementById("pixelValue");
+
+slider.addEventListener("input", () => {
+
+    resolution = Number(slider.value);
+
+    pixelValue.textContent =
+        `${resolution} × ${resolution}`;
+
+    updateBuffer();
+
+});
+
+
+// ============================================
+// 8. MOTION CONTROL
+// ============================================
+
+const motionBtn = document.getElementById("motionBtn");
+
+motionBtn.addEventListener("click", () => {
+
+    motionEnabled = !motionEnabled;
+
+    motionBtn.textContent =
+        motionEnabled ? "ON" : "OFF";
+
+    motionBtn.classList.toggle(
+        "active",
+        motionEnabled
+    );
+
+});
+
+
+// ============================================
+// 9. PIXEL / ORIGINAL MODE
+// ============================================
+
+const styleBtn = document.getElementById("styleBtn");
+
+styleBtn.addEventListener("click", () => {
+
+    pixelMode = !pixelMode;
+
+    styleBtn.textContent =
+        pixelMode ? "PIXEL" : "ORIGINAL";
+
+    styleBtn.classList.toggle(
+        "active",
+        pixelMode
+    );
+
+});
+
+
+// ============================================
+// 10. START
+// ============================================
 
 </script>
+
 </body>
 </html>
