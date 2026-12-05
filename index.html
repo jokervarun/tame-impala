@@ -37,6 +37,8 @@
     </div>
 
 
+    <aside id="weather-panel"><span>OUTSIDE</span><div class="weather-options">
+<button class="weather-btn active" data-weather="day">DAY</button><button class="weather-btn" data-weather="sunrise">SUNRISE</button><button class="weather-btn" data-weather="sunset">SUNSET</button><button class="weather-btn" data-weather="night">NIGHT</button><button class="weather-btn" data-weather="rain">RAIN</button><button class="weather-btn" data-weather="snow">SNOW</button></div></aside>
     <!-- Album popup -->
     <section
         id="album"
@@ -92,9 +94,11 @@
 
         <div class="ipod-body">
 
+            <div class="ipod-brand">LITTLE LISTENING ROOM ✦</div>
             <!-- iPod display -->
             <canvas id="ipod-screen" width="96" height="72"></canvas>
 
+            <div class="now-playing-label">NOW PLAYING</div>
             <!-- iPod controls -->
             <div class="wheel">
 
@@ -114,6 +118,7 @@
                     LIBRARY
                 </button>
 
+                <label class="volume-control wide"><span>VOLUME</span><input id="volume" type="range" min="0" max="100" value="60"><output id="volume-value">60%</output></label>
                 <button class="px-btn wide" id="btn-conn">
                     CONNECT SPOTIFY
                 </button>
