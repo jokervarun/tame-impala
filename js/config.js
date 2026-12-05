@@ -1,5 +1,5 @@
 window.ROOM_CONFIG = {
-  // Paste your Spotify Developer Dashboard client ID here (never a client secret).
+  0b1292bff92a4ef192308971e7b96b97
   spotifyClientId: "",
   // Leave blank to use this site's current URL. Add the exact same URL to your Spotify app's Redirect URIs.
   spotifyRedirectUri: ""
