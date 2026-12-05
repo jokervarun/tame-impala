@@ -121,3 +121,9 @@ body.playing .np-dot{background:var(--pink)}
   .meta h2{font-size:14px}
   #hint{font-size:16px}
 }
+
+
+/* Aquarium interaction button */
+#feed-fish{position:fixed;left:14px;bottom:calc(var(--safe-bot) + 42px);z-index:4;font-size:8px;padding:10px 12px;min-height:38px;box-shadow:inset -3px -3px 0 var(--pink-lo),inset 3px 3px 0 var(--pink-hi),3px 3px 0 #0008}
+#feed-fish:hover{transform:translateY(-2px)}
+@media(max-width:560px){#feed-fish{left:10px;bottom:calc(var(--safe-bot) + 38px);font-size:7px;padding:8px}}
