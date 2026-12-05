@@ -4,7 +4,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Currents — ASCII Motion</title>
+<title>CURRENTS — Generative Experience</title>
 
 <style>
 * {
@@ -17,14 +17,63 @@ html, body {
     width: 100%;
     height: 100%;
     overflow: hidden;
-    background: #100c18;
+    background: #0b0711;
+}
+
+body {
+    display: flex;
+    justify-content: center;
+    align-items: center;
 }
 
 canvas {
     display: block;
-    width: 100%;
-    height: 100%;
+    width: min(100vw, 100vh);
+    height: min(100vw, 100vh);
 }
+
+.controls {
+    position: fixed;
+    bottom: 22px;
+    left: 50%;
+    transform: translateX(-50%);
+    display: flex;
+    gap: 8px;
+    z-index: 5;
+    font-family: Arial, sans-serif;
+}
+
+.controls button {
+    padding: 9px 17px;
+    border: 1px solid rgba(220,190,240,0.25);
+    background: rgba(15,9,25,0.78);
+    color: #bdaacb;
+    font-size: 10px;
+    letter-spacing: 2px;
+    cursor: pointer;
+    transition: 0.3s;
+    backdrop-filter: blur(8px);
+}
+
+.controls button:hover,
+.controls button.active {
+    color: #fff;
+    border-color: #d9a9ec;
+    background: rgba(100,55,125,0.35);
+}
+
+.hint {
+    position: fixed;
+    bottom: 65px;
+    left: 50%;
+    transform: translateX(-50%);
+    color: rgba(220,200,230,0.4);
+    font: 9px Arial, sans-serif;
+    letter-spacing: 2px;
+    white-space: nowrap;
+    pointer-events: none;
+}
+
 </style>
 </head>
 
@@ -32,368 +81,487 @@ canvas {
 
 <canvas id="canvas"></canvas>
 
+<div class="hint" id="hint">
+    MOVE YOUR MOUSE TO DISTORT THE WAVES
+</div>
+
+<div class="controls">
+    <button id="autoBtn">AUTO</button>
+    <button id="interactiveBtn" class="active">INTERACTIVE</button>
+</div>
+
 <script>
+
+// =====================================================
+// 1. INITIALIZATION
+// =====================================================
+
 const canvas = document.getElementById("canvas");
-const ctx = canvas.getContext("2d");
-
-let W, H, dpr;
-let time = 0;
-
-const mouse = {
-    x: 0.5,
-    y: 0.5,
-    targetX: 0.5,
-    targetY: 0.5
-};
-
-// Character collection
-const characters =
-    "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ" +
-    "@#$%&*+=-<>/\\{}[]()?!:;~^";
-
-// Deterministic random generator
-function random(i, j) {
-    const n = Math.sin(i * 127.1 + j * 311.7) * 43758.5453;
-    return n - Math.floor(n);
-}
-
-// Canvas setup
-function resize() {
-    dpr = Math.min(window.devicePixelRatio || 1, 1.5);
-
-    W = window.innerWidth;
-    H = window.innerHeight;
-
-    canvas.width = W * dpr;
-    canvas.height = H * dpr;
-
-    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-}
-
-window.addEventListener("resize", resize);
-resize();
-
-// Mouse interaction
-window.addEventListener("mousemove", e => {
-    mouse.targetX = e.clientX / W;
-    mouse.targetY = e.clientY / H;
+const ctx = canvas.getContext("2d", {
+    alpha: false
 });
 
-window.addEventListener("touchmove", e => {
-    if (!e.touches.length) return;
+const N = 720;
 
-    mouse.targetX = e.touches[0].clientX / W;
-    mouse.targetY = e.touches[0].clientY / H;
-}, { passive: true });
+canvas.width = N;
+canvas.height = N;
+
+const image = ctx.createImageData(N, N);
+const pixels = image.data;
+
+let time = 0;
+let mode = "interactive";
+
+const mouse = {
+    x: 0,
+    y: 0,
+    tx: 0,
+    ty: 0
+};
+
+// Sphere coordinates
+const SX = 0.545;
+const SY = 0.625;
+const SR = 0.118;
 
 
-// --------------------------------------
-// BACKGROUND ASCII WAVE FIELD
-// --------------------------------------
+// =====================================================
+// 2. COLOR PALETTE
+// =====================================================
 
-function drawWaves() {
+const COLORS = {
+    dark: [13, 7, 22],
+    shadow: [39, 25, 57],
+    purple: [105, 69, 139],
+    pink: [226, 177, 217],
+    white: [248, 226, 245]
+};
 
-    const cell = Math.max(7, Math.min(10, W / 120));
-    const fontSize = cell * 0.9;
 
-    ctx.font = `${fontSize}px monospace`;
-    ctx.textBaseline = "middle";
+// =====================================================
+// 3. PRECOMPUTED PIXEL DATA
+// =====================================================
 
-    const cx = W * 0.56 + (mouse.x - 0.5) * 12;
-    const cy = H * 0.68 + (mouse.y - 0.5) * 10;
-    const radius = Math.min(W, H) * 0.115;
+const U = new Float32Array(N * N);
+const V = new Float32Array(N * N);
+const BASE = new Float32Array(N * N);
+const VIGNETTE = new Float32Array(N * N);
 
-    for (let y = -cell; y < H + cell; y += cell) {
+for (let y = 0; y < N; y++) {
 
-        for (let x = -cell; x < W + cell; x += cell) {
+    for (let x = 0; x < N; x++) {
 
-            const nx = x / W;
-            const ny = y / H;
+        const i = y * N + x;
 
-            // Organic movement
-            const wave1 = Math.sin(
-                y * 0.105 +
-                x * 0.012 +
-                time * 0.8
-            );
+        const u = x / N;
+        const v = y / N;
 
-            const wave2 = Math.sin(
-                x * 0.018 -
-                y * 0.026 +
-                time * 0.35
-            );
+        U[i] = u;
+        V[i] = v;
 
-            const wave3 = Math.cos(
-                y * 0.045 +
-                x * 0.006 -
-                time * 0.5
-            );
+        const a = u - 0.5;
+        const b = v - 0.5;
 
-            // Distance from sphere
-            const dx = x - cx;
-            const dy = y - cy;
-            const distance = Math.sqrt(dx * dx + dy * dy);
+        // Curved topographic base field
+        BASE[i] =
+            145 * v +
+            66 * u +
+            28 * (a * a + b * b) -
+            18 * Math.sin(u * 3.1) * v;
 
-            // Distortion around sphere
-            const influence = Math.exp(
-                -(distance * distance) /
-                (radius * radius * 2.2)
-            );
+        // Edge darkening
+        const dx = u - 0.5;
+        const dy = v - 0.5;
 
-            const distortion =
-                Math.sin(distance * 0.09 - time * 1.3) *
-                influence * 8;
+        const distance = Math.sqrt(dx * dx + dy * dy);
 
-            const field =
-                wave1 + wave2 * 0.65 + wave3 * 0.3 +
-                distortion * 0.4;
+        const vignette = Math.min(
+            1,
+            Math.max(0, (distance - 0.42) / 0.34)
+        );
 
-            // Topographic contours
-            const contour = Math.sin(
-                field * 5.2 + distortion
-            );
-
-            // Character selection
-            const index = Math.floor(
-                (random(
-                    Math.floor(x / cell),
-                    Math.floor(y / cell)
-                ) * 0.65 +
-                Math.abs(contour) * 0.35) *
-                characters.length
-            ) % characters.length;
-
-            const char = characters[index];
-
-            // Wave intensity
-            const intensity = Math.pow(
-                Math.max(0, 1 - Math.abs(contour) * 0.48),
-                1.5
-            );
-
-            // Color variations
-            let r = 110 + intensity * 105;
-            let g = 85 + intensity * 105;
-            let b = 135 + intensity * 115;
-
-            // Purple shadows
-            if (intensity < 0.35) {
-                r = 45;
-                g = 35;
-                b = 68;
-            }
-
-            // Slightly brighter lower area
-            const lowerGlow = Math.max(0, ny - 0.5) * 20;
-
-            ctx.fillStyle =
-                `rgba(${r + lowerGlow},${g + lowerGlow},${b + lowerGlow},0.9)`;
-
-            // Warp the character positions
-            const offsetY =
-                Math.sin(x * 0.012 + time) * 3 +
-                distortion;
-
-            // Leave the sphere interior clean
-            if (distance < radius * 0.98) continue;
-
-            ctx.fillText(
-                char,
-                x + wave2 * 2,
-                y + offsetY
-            );
-        }
+        VIGNETTE[i] =
+            1 - 0.68 * vignette * vignette *
+            (3 - 2 * vignette);
     }
 }
 
 
-// --------------------------------------
-// NEON RIBBON
-// --------------------------------------
+// =====================================================
+// 4. MOUSE AND TOUCH INPUT
+// =====================================================
 
-function drawRibbon() {
+function updatePointer(clientX, clientY) {
 
-    const s = Math.min(W, H);
+    const rect = canvas.getBoundingClientRect();
 
-    const startX = -W * 0.04;
-    const startY = -H * 0.08;
+    const size = Math.min(rect.width, rect.height);
 
-    const endX = W * 0.48;
-    const endY = H * 0.76;
+    const left = rect.left + (rect.width - size) / 2;
+    const top = rect.top + (rect.height - size) / 2;
 
-    // Main upper diagonal path
+    mouse.tx = Math.max(-0.5, Math.min(
+        0.5,
+        (clientX - left) / size - 0.5
+    ));
+
+    mouse.ty = Math.max(-0.5, Math.min(
+        0.5,
+        (clientY - top) / size - 0.5
+    ));
+}
+
+window.addEventListener("mousemove", e => {
+    updatePointer(e.clientX, e.clientY);
+});
+
+window.addEventListener("touchmove", e => {
+
+    if (!e.touches.length) return;
+
+    updatePointer(
+        e.touches[0].clientX,
+        e.touches[0].clientY
+    );
+
+}, { passive: true });
+
+window.addEventListener("touchend", () => {
+    mouse.tx = 0;
+    mouse.ty = 0;
+});
+
+
+// =====================================================
+// 5. SPHERE MOVEMENT
+// =====================================================
+
+function getSpherePosition(t) {
+
+    let sx = SX;
+    let sy = SY;
+
+    if (mode === "interactive") {
+
+        sx += mouse.x * 0.035;
+        sy += mouse.y * 0.035;
+
+    } else {
+
+        sx += Math.sin(t * 0.42) * 0.012;
+        sy += Math.cos(t * 0.55) * 0.009;
+
+    }
+
+    return { sx, sy };
+}
+
+
+// =====================================================
+// 6. WAVE FIELD
+// =====================================================
+
+function getWave(u, v, sx, sy, t) {
+
+    const dx = u - sx;
+    const dy = v - sy;
+
+    const d2 = dx * dx + dy * dy;
+    const d = Math.sqrt(d2);
+
+    // Stronger deformation towards bottom-right
+    const strength =
+        Math.max(0, v - 0.34) *
+        (0.6 + u * 0.8);
+
+    // Multiple interacting wave distortions
+    const warp =
+        strength * (
+            0.36 * Math.sin(u * 17 + v * 10 + t * 0.65) +
+            0.25 * Math.sin(u * 10 - v * 16 - t * 0.5) +
+            0.15 * Math.sin(u * 28 + v * 4 + t * 0.8)
+        );
+
+    // Waves pushed around the sphere
+    const influence = Math.exp(-d2 / 0.025);
+
+    const ripple =
+        influence *
+        0.36 *
+        Math.sin(d * 135 - t * 2.0);
+
+    // Dense compression close to the sphere
+    const pool =
+        Math.exp(-d2 / 0.0028) * 0.45;
+
+    // Interactive mouse distortion
+    let mouseWarp = 0;
+
+    if (mode === "interactive") {
+
+        const mdx = u - (SX + mouse.x * 0.035);
+        const mdy = v - (SY + mouse.y * 0.035);
+
+        const md = Math.sqrt(mdx * mdx + mdy * mdy);
+
+        mouseWarp =
+            Math.exp(-md * md / 0.012) *
+            Math.sin(md * 90 - t) * 0.14;
+    }
+
+    const phase =
+        BASE[Math.min(N * N - 1,
+            Math.floor(v * N) * N +
+            Math.min(N - 1, Math.floor(u * N))
+        )] +
+        warp +
+        ripple +
+        pool +
+        mouseWarp +
+        t * 0.16;
+
+    return {
+        phase,
+        distance: d,
+        d2
+    };
+}
+
+
+// =====================================================
+// 7. SMOOTH TOPOGRAPHIC BACKGROUND
+// =====================================================
+
+function drawBackground(sx, sy, t) {
+
+    for (let i = 0, k = 0; i < N * N; i++, k += 4) {
+
+        const u = U[i];
+        const v = V[i];
+
+        const dx = u - sx;
+        const dy = v - sy;
+
+        const d2 = dx * dx + dy * dy;
+        const d = Math.sqrt(d2);
+
+        const strength =
+            Math.max(0, v - 0.34) *
+            (0.6 + u * 0.8);
+
+        const warp =
+            strength * (
+                0.36 * Math.sin(u * 17 + v * 10 + t * 0.65) +
+                0.25 * Math.sin(u * 10 - v * 16 - t * 0.5) +
+                0.15 * Math.sin(u * 28 + v * 4 + t * 0.8)
+            );
+
+        const influence = Math.exp(-d2 / 0.025);
+
+        const ripple =
+            influence * 0.36 *
+            Math.sin(d * 135 - t * 2);
+
+        const pool =
+            Math.exp(-d2 / 0.0028) * 0.45;
+
+        let mouseWarp = 0;
+
+        if (mode === "interactive") {
+
+            const mdx = u - (SX + mouse.x * 0.035);
+            const mdy = v - (SY + mouse.y * 0.035);
+
+            const md = Math.sqrt(mdx * mdx + mdy * mdy);
+
+            mouseWarp =
+                Math.exp(-md * md / 0.012) *
+                Math.sin(md * 90 - t) * 0.14;
+        }
+
+        const phase =
+            BASE[i] + warp + ripple +
+            pool + mouseWarp + t * 0.16;
+
+        // Contour ridges
+        const wave =
+            0.5 + 0.5 * Math.cos(phase * Math.PI * 2);
+
+        const ridge = Math.pow(wave, 7);
+
+        const shadow = Math.pow(1 - wave, 3);
+
+        let r =
+            COLORS.dark[0] +
+            ridge * (COLORS.pink[0] - COLORS.dark[0]);
+
+        let g =
+            COLORS.dark[1] +
+            ridge * (COLORS.pink[1] - COLORS.dark[1]);
+
+        let b =
+            COLORS.dark[2] +
+            ridge * (COLORS.pink[2] - COLORS.dark[2]);
+
+        // Purple valley shading
+        r += shadow * 20;
+        g += shadow * 10;
+        b += shadow * 29;
+
+        // Sphere shadow halo
+        const halo =
+            1 - 0.58 *
+            Math.exp(
+                -Math.pow((d - SR * 1.08) / 0.025, 2)
+            );
+
+        const f = VIGNETTE[i] * halo;
+
+        pixels[k] = Math.min(255, r * f);
+        pixels[k + 1] = Math.min(255, g * f);
+        pixels[k + 2] = Math.min(255, b * f);
+        pixels[k + 3] = 255;
+    }
+
+    ctx.putImageData(image, 0, 0);
+}
+
+
+// =====================================================
+// 8. ASCII CHARACTER LAYER
+// =====================================================
+
+const chars =
+    "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ" +
+    "@#$%&*+=<>/\\{}[]~^";
+
+function randomChar(x, y) {
+
+    const value =
+        Math.sin(x * 127.1 + y * 311.7) * 43758.5453;
+
+    return chars[
+        Math.floor((value - Math.floor(value)) * chars.length)
+    ];
+}
+
+function drawASCII(sx, sy, t) {
+
+    const stepX = 7;
+    const stepY = 7;
+
     ctx.save();
 
-    ctx.lineCap = "round";
-    ctx.lineJoin = "round";
+    ctx.font = "6.5px monospace";
+    ctx.textBaseline = "middle";
+    ctx.textAlign = "center";
 
-    ctx.beginPath();
-    ctx.moveTo(startX, startY);
+    for (let y = 0; y < N; y += stepY) {
 
-    ctx.bezierCurveTo(
-        W * 0.13, H * 0.20,
-        W * 0.31, H * 0.43,
-        endX, endY
-    );
+        for (let x = 0; x < N; x += stepX) {
 
-    // Dark outline
-    ctx.strokeStyle = "#130c1b";
-    ctx.lineWidth = s * 0.025;
-    ctx.stroke();
+            const u = x / N;
+            const v = y / N;
 
-    // Red outer glow
-    ctx.shadowColor = "#ff164e";
-    ctx.shadowBlur = 15;
+            const dx = u - sx;
+            const dy = v - sy;
 
-    const redGradient = ctx.createLinearGradient(
-        0, 0, W * 0.5, H * 0.7
-    );
+            const d2 = dx * dx + dy * dy;
 
-    redGradient.addColorStop(0, "#ff354b");
-    redGradient.addColorStop(0.5, "#ff174e");
-    redGradient.addColorStop(1, "#e90068");
+            // Keep sphere clear
+            if (d2 < SR * SR * 1.12) continue;
 
-    ctx.strokeStyle = redGradient;
-    ctx.lineWidth = s * 0.012;
-    ctx.stroke();
+            const strength =
+                Math.max(0, v - 0.34) *
+                (0.6 + u * 0.8);
 
-    ctx.shadowBlur = 0;
+            const warp =
+                strength * (
+                    0.36 * Math.sin(u * 17 + v * 10 + t * 0.65) +
+                    0.25 * Math.sin(u * 10 - v * 16 - t * 0.5) +
+                    0.15 * Math.sin(u * 28 + v * 4 + t * 0.8)
+                );
 
-    // Thin highlight
-    ctx.strokeStyle = "rgba(255,150,160,0.8)";
-    ctx.lineWidth = 1;
-    ctx.stroke();
+            const d = Math.sqrt(d2);
 
-    // Lower ribbon emerging from sphere
-    ctx.beginPath();
+            const ripple =
+                Math.exp(-d2 / 0.025) *
+                0.36 *
+                Math.sin(d * 135 - t * 2);
 
-    ctx.moveTo(
-        W * 0.64,
-        H * 0.73
-    );
+            const pool =
+                Math.exp(-d2 / 0.0028) * 0.45;
 
-    ctx.bezierCurveTo(
-        W * 0.69, H * 0.79,
-        W * 0.76, H * 0.81,
-        W * 0.79, H * 0.86
-    );
+            const phase =
+                BASE[y * N + x] +
+                warp + ripple + pool + t * 0.16;
 
-    ctx.bezierCurveTo(
-        W * 0.84, H * 0.94,
-        W * 0.94, H * 1.02,
-        W * 1.04, H * 1.08
-    );
+            const wave =
+                0.5 + 0.5 * Math.cos(phase * Math.PI * 2);
 
-    ctx.strokeStyle = "#180d20";
-    ctx.lineWidth = s * 0.035;
-    ctx.stroke();
+            const ridge = Math.pow(wave, 7);
 
-    const lowerGradient = ctx.createLinearGradient(
-        W * 0.62, H * 0.72,
-        W * 0.95, H
-    );
+            // Draw characters mostly along bright contours
+            if (ridge < 0.18) continue;
 
-    lowerGradient.addColorStop(0, "#f00068");
-    lowerGradient.addColorStop(0.3, "#ff3c5b");
-    lowerGradient.addColorStop(0.65, "#ff9c31");
-    lowerGradient.addColorStop(1, "#ffdf48");
+            const ch = randomChar(x, y);
 
-    ctx.shadowColor = "#ff5c38";
-    ctx.shadowBlur = 16;
+            const alpha = Math.min(
+                0.56,
+                ridge * 0.58
+            );
 
-    ctx.strokeStyle = lowerGradient;
-    ctx.lineWidth = s * 0.014;
-    ctx.stroke();
+            ctx.fillStyle =
+                `rgba(235,198,232,${alpha})`;
+
+            ctx.fillText(ch, x, y);
+        }
+    }
 
     ctx.restore();
 }
 
 
-// --------------------------------------
-// METALLIC SPHERE
-// --------------------------------------
+// =====================================================
+// 9. NEON RIBBON
+// =====================================================
 
-function drawSphere() {
-
-    const cx = W * 0.56 + (mouse.x - 0.5) * 12;
-    const cy = H * 0.68 + (mouse.y - 0.5) * 10;
-
-    const radius = Math.min(W, H) * 0.115;
-
-    // Very subtle floating motion
-    const floatY = Math.sin(time * 0.8) * 2;
+function drawRibbon(pts, gradient, width, glow) {
 
     ctx.save();
 
-    ctx.translate(cx, cy + floatY);
-
-    // Sphere shadow
-    ctx.beginPath();
-    ctx.ellipse(
-        0, radius * 0.95,
-        radius * 1.1,
-        radius * 0.22,
-        0, 0, Math.PI * 2
-    );
-
-    ctx.fillStyle = "rgba(0,0,0,0.55)";
-    ctx.filter = "blur(12px)";
-    ctx.fill();
-    ctx.filter = "none";
-
-    // Metallic sphere
-    const gradient = ctx.createRadialGradient(
-        -radius * 0.36,
-        -radius * 0.48,
-        radius * 0.03,
-        radius * 0.12,
-        radius * 0.15,
-        radius * 1.2
-    );
-
-    gradient.addColorStop(0, "#ffffff");
-    gradient.addColorStop(0.13, "#eeeeee");
-    gradient.addColorStop(0.3, "#bfc0c4");
-    gradient.addColorStop(0.53, "#74747b");
-    gradient.addColorStop(0.75, "#34333a");
-    gradient.addColorStop(0.9, "#17151d");
-    gradient.addColorStop(1, "#08070d");
-
     ctx.beginPath();
 
-    ctx.arc(
-        0, 0,
-        radius,
-        0, Math.PI * 2
+    ctx.moveTo(pts[0] * N, pts[1] * N);
+
+    ctx.bezierCurveTo(
+        pts[2] * N,
+        pts[3] * N,
+        pts[4] * N,
+        pts[5] * N,
+        pts[6] * N,
+        pts[7] * N
     );
 
-    ctx.fillStyle = gradient;
-    ctx.fill();
+    ctx.lineCap = "round";
+    ctx.lineJoin = "round";
 
-    // Metallic highlight
-    const shine = ctx.createRadialGradient(
-        -radius * 0.36,
-        -radius * 0.48,
-        0,
-        -radius * 0.36,
-        -radius * 0.48,
-        radius * 0.75
-    );
+    // Dark outline
+    ctx.strokeStyle = "#130a18";
+    ctx.lineWidth = width * 2.5;
+    ctx.stroke();
 
-    shine.addColorStop(0, "rgba(255,255,255,0.75)");
-    shine.addColorStop(0.2, "rgba(255,255,255,0.15)");
-    shine.addColorStop(1, "rgba(255,255,255,0)");
+    // Neon glow
+    ctx.shadowColor = glow;
+    ctx.shadowBlur = 16;
 
-    ctx.beginPath();
-    ctx.arc(0, 0, radius, 0, Math.PI * 2);
-    ctx.fillStyle = shine;
-    ctx.fill();
+    ctx.strokeStyle = gradient;
+    ctx.lineWidth = width;
+    ctx.stroke();
 
-    // Subtle sphere rim
-    ctx.beginPath();
-    ctx.arc(0, 0, radius, 0, Math.PI * 2);
-
-    ctx.strokeStyle = "rgba(255,255,255,0.22)";
+    // Highlight
+    ctx.shadowBlur = 0;
+    ctx.strokeStyle = "rgba(255,200,205,0.55)";
     ctx.lineWidth = 1.2;
     ctx.stroke();
 
@@ -401,73 +569,332 @@ function drawSphere() {
 }
 
 
-// --------------------------------------
-// ALBUM TEXT
-// --------------------------------------
+function drawRibbons(t) {
+
+    const pulse = 1 + Math.sin(t * 1.7) * 0.035;
+
+    // Upper red ribbon
+    const upper = ctx.createLinearGradient(
+        0, 0, N * 0.48, N * 0.6
+    );
+
+    upper.addColorStop(0, "#ff303c");
+    upper.addColorStop(0.55, "#ff244f");
+    upper.addColorStop(1, "#e90068");
+
+    drawRibbon(
+        [0.015, -0.02,
+         0.15, 0.17,
+         0.34, 0.42,
+         0.455, 0.545],
+        upper,
+        N * 0.0075 * pulse,
+        "#ff174e"
+    );
+
+    // Lower pink/orange/yellow ribbon
+    const lower = ctx.createLinearGradient(
+        N * 0.58, N * 0.7,
+        N * 0.81, N
+    );
+
+    lower.addColorStop(0, "#ed006a");
+    lower.addColorStop(0.32, "#ff3c51");
+    lower.addColorStop(0.62, "#ff9b26");
+    lower.addColorStop(1, "#ffe45a");
+
+    drawRibbon(
+        [0.58, 0.68,
+         0.65, 0.76,
+         0.71, 0.81,
+         0.755, 0.87],
+        lower,
+        N * 0.009 * pulse,
+        "#ff593c"
+    );
+
+    drawRibbon(
+        [0.755, 0.87,
+         0.79, 0.91,
+         0.81, 0.97,
+         0.82, 1.04],
+        lower,
+        N * 0.010 * pulse,
+        "#ffa42b"
+    );
+}
+
+
+// =====================================================
+// 10. CHROME SPHERE
+// =====================================================
+
+function drawSphere(cx, cy, r, t) {
+
+    cy += Math.sin(t * 0.85) * 1.5;
+
+    ctx.save();
+
+    ctx.translate(cx, cy);
+
+    // Contact shadow
+    ctx.beginPath();
+
+    ctx.ellipse(
+        0,
+        r * 0.94,
+        r * 1.13,
+        r * 0.22,
+        0,
+        0,
+        Math.PI * 2
+    );
+
+    ctx.fillStyle = "rgba(0,0,0,0.65)";
+    ctx.filter = "blur(9px)";
+    ctx.fill();
+    ctx.filter = "none";
+
+    // Metallic base
+    const metal = ctx.createRadialGradient(
+        -r * 0.34,
+        -r * 0.46,
+        r * 0.025,
+        r * 0.08,
+        r * 0.12,
+        r * 1.2
+    );
+
+    metal.addColorStop(0, "#ffffff");
+    metal.addColorStop(0.12, "#f0f0f2");
+    metal.addColorStop(0.28, "#c6c7ce");
+    metal.addColorStop(0.46, "#8b8c94");
+    metal.addColorStop(0.65, "#50505a");
+    metal.addColorStop(0.84, "#24212a");
+    metal.addColorStop(1, "#09070e");
+
+    ctx.beginPath();
+    ctx.arc(0, 0, r, 0, Math.PI * 2);
+
+    ctx.fillStyle = metal;
+    ctx.fill();
+
+    // Reflections clipped to sphere
+    ctx.save();
+
+    ctx.beginPath();
+    ctx.arc(0, 0, r, 0, Math.PI * 2);
+    ctx.clip();
+
+    // Purple lower reflection
+    const purple = ctx.createLinearGradient(
+        0, r * 0.1,
+        0, r
+    );
+
+    purple.addColorStop(
+        0,
+        "rgba(100,55,145,0)"
+    );
+
+    purple.addColorStop(
+        0.6,
+        "rgba(110,70,160,0.12)"
+    );
+
+    purple.addColorStop(
+        1,
+        "rgba(130,75,190,0.58)"
+    );
+
+    ctx.fillStyle = purple;
+    ctx.fillRect(-r, -r, r * 2, r * 2);
+
+    // Animated white reflection
+    const shift = Math.sin(t * 0.8) * r * 0.12;
+
+    const shine = ctx.createRadialGradient(
+        -r * 0.34 + shift,
+        -r * 0.46,
+        0,
+        -r * 0.34,
+        -r * 0.46,
+        r * 0.75
+    );
+
+    shine.addColorStop(
+        0,
+        "rgba(255,255,255,0.82)"
+    );
+
+    shine.addColorStop(
+        0.24,
+        "rgba(255,255,255,0.22)"
+    );
+
+    shine.addColorStop(
+        1,
+        "rgba(255,255,255,0)"
+    );
+
+    ctx.fillStyle = shine;
+    ctx.fillRect(-r, -r, r * 2, r * 2);
+
+    // Red ribbon reflection
+    ctx.beginPath();
+
+    ctx.moveTo(-r * 0.9, -r * 0.28);
+
+    ctx.quadraticCurveTo(
+        -r * 0.45,
+        r * 0.12,
+        -r * 0.05,
+        r * 0.58
+    );
+
+    ctx.strokeStyle = "rgba(255,45,95,0.42)";
+    ctx.lineWidth = 2.5;
+    ctx.stroke();
+
+    ctx.restore();
+
+    // Sphere edge
+    ctx.beginPath();
+    ctx.arc(0, 0, r, 0, Math.PI * 2);
+
+    ctx.strokeStyle = "rgba(255,255,255,0.3)";
+    ctx.lineWidth = 1;
+    ctx.stroke();
+
+    ctx.restore();
+}
+
+
+// =====================================================
+// 11. ALBUM TYPOGRAPHY
+// =====================================================
 
 function drawText() {
 
     ctx.save();
 
-    ctx.font = "bold 10px Arial";
-    ctx.fillStyle = "#e5ca55";
+    ctx.font = "bold 10px Arial, sans-serif";
 
-    ctx.shadowColor = "#e5ca55";
-    ctx.shadowBlur = 5;
+    ctx.fillStyle = "#e9ce63";
+
+    ctx.shadowColor = "#e9ce63";
+    ctx.shadowBlur = 3;
+
+    ctx.textBaseline = "middle";
 
     ctx.textAlign = "left";
+
     ctx.fillText(
         "TAME IMPALA",
-        W * 0.025,
-        H * 0.035
+        N * 0.025,
+        N * 0.037
     );
 
     ctx.textAlign = "right";
+
     ctx.fillText(
         "CURRENTS",
-        W * 0.975,
-        H * 0.035
+        N * 0.975,
+        N * 0.037
     );
 
     ctx.restore();
 }
 
 
-// --------------------------------------
-// ANIMATION LOOP
-// --------------------------------------
+// =====================================================
+// 12. MODE CONTROLS
+// =====================================================
 
-function animate() {
+const autoBtn = document.getElementById("autoBtn");
+const interactiveBtn = document.getElementById("interactiveBtn");
+const hint = document.getElementById("hint");
 
-    // Smooth mouse following
-    mouse.x += (mouse.targetX - mouse.x) * 0.045;
-    mouse.y += (mouse.targetY - mouse.y) * 0.045;
+function setMode(newMode) {
 
-    time += 0.012;
+    mode = newMode;
 
-    ctx.clearRect(0, 0, W, H);
-
-    // Background
-    const background = ctx.createLinearGradient(
-        0, 0, W, H
+    autoBtn.classList.toggle(
+        "active",
+        mode === "auto"
     );
 
-    background.addColorStop(0, "#100b19");
-    background.addColorStop(0.5, "#17101e");
-    background.addColorStop(1, "#090711");
+    interactiveBtn.classList.toggle(
+        "active",
+        mode === "interactive"
+    );
 
-    ctx.fillStyle = background;
-    ctx.fillRect(0, 0, W, H);
-
-    drawWaves();
-    drawRibbon();
-    drawSphere();
-    drawText();
-
-    requestAnimationFrame(animate);
+    hint.textContent =
+        mode === "auto"
+        ? "AUTOMATIC FLUID MOTION"
+        : "MOVE YOUR MOUSE TO DISTORT THE WAVES";
 }
 
-animate();
+autoBtn.addEventListener("click", () => {
+    setMode("auto");
+});
+
+interactiveBtn.addEventListener("click", () => {
+    setMode("interactive");
+});
+
+
+// =====================================================
+// 13. MAIN ANIMATION LOOP
+// =====================================================
+
+let previousTime = 0;
+
+function animate(timestamp) {
+
+    requestAnimationFrame(animate);
+
+    // Limit animation to approximately 60 FPS
+    if (timestamp - previousTime < 16) return;
+
+    const delta = Math.min(
+        (timestamp - previousTime) / 1000,
+        0.04
+    );
+
+    previousTime = timestamp;
+
+    // Smooth mouse movement
+    mouse.x += (mouse.tx - mouse.x) * 0.055;
+    mouse.y += (mouse.ty - mouse.y) * 0.055;
+
+    // Time-based animation
+    time += delta;
+
+    // Current sphere position
+    const { sx, sy } = getSpherePosition(time);
+
+    // Background
+    const bg = ctx.createLinearGradient(
+        0, 0, N, N
+    );
+
+    bg.addColorStop(0, "#100a19");
+    bg.addColorStop(0.5, "#1a1125");
+    bg.addColorStop(1, "#090610");
+
+    ctx.fillStyle = bg;
+    ctx.fillRect(0, 0, N, N);
+
+    // Render order matters
+    drawBackground(sx, sy, time);
+    drawASCII(sx, sy, time);
+    drawRibbons(time);
+    drawSphere(sx * N, sy * N, SR * N, time);
+    drawText();
+}
+
+requestAnimationFrame(animate);
 
 </script>
 </body>
