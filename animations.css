@@ -1,0 +1,5 @@
+@keyframes spin{to{transform:rotate(360deg)}}
+#disc{animation:spin 3.2s steps(48) infinite;animation-play-state:paused}
+body.playing #disc{animation-play-state:running}
+#hint{animation:hint 4s ease-in-out infinite alternate}@keyframes hint{from{opacity:.25}to{opacity:.65}}
+@media (prefers-reduced-motion:reduce){#disc,#hint{animation:none}}

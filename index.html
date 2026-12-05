@@ -1,0 +1,23 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Little Listening Room</title>
+<link rel="stylesheet" href="css/style.css"><link rel="stylesheet" href="css/animations.css"></head><body>
+<canvas id="room" width="320" height="180"></canvas>
+<div id="hint">click the vinyl · click the iPod · WASD / arrows to walk · space = play/pause · esc closes</div>
+<section id="album" class="overlay hidden" role="dialog" aria-label="Album view">
+ <button class="px-btn close" data-close>CLOSE</button>
+ <div class="album-stage"><canvas id="disc" width="64" height="64"></canvas><canvas id="cover" width="48" height="48"></canvas></div>
+ <div class="meta"><h2 id="album-title"></h2><p id="album-artist"></p><button class="px-btn" id="album-play">PLAY RECORD</button></div>
+</section>
+<section id="ipod" class="overlay hidden" role="dialog" aria-label="iPod">
+ <button class="px-btn close" data-close>CLOSE</button>
+ <div class="ipod-body"><canvas id="ipod-screen" width="96" height="72"></canvas>
+  <div class="wheel"><button class="px-btn" id="btn-prev">PREV</button><button class="px-btn" id="btn-next">NEXT</button>
+  <button class="px-btn" id="btn-play">PLAY</button><button class="px-btn" id="btn-lib">LIBRARY</button>
+  <button class="px-btn wide" id="btn-conn">CONNECT SPOTIFY</button></div></div>
+ <div class="browse hidden" id="browse"><div class="tabs"><button class="px-btn" data-tab="pl">PLAYLISTS</button><button class="px-btn" data-tab="search">SEARCH</button><button class="px-btn" data-tab="embed">EMBED</button></div>
+  <input id="q" class="hidden" type="search" placeholder="songs, artists, albums" autocomplete="off">
+  <div id="list"></div><iframe id="embed" class="hidden" title="Spotify embed" allow="encrypted-media" height="352"></iframe></div>
+</section>
+<div id="toast" role="status"></div>
+<script type="module" src="js/main.js"></script></body></html>
