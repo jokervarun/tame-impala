@@ -1,4 +1,4 @@
-import {C,IPOD,rect as r} from './room.js';
+import {C,rect as r} from './room.js';
 const cache={};
 export const createChar=()=>({x:158,y:152,t:0,look:0,blink:0,nb:2,nl:2,arm:0,na:7,leg:0,wt:0,bob:0});
 export function updateChar(c,dt,k,playing){
@@ -26,5 +26,6 @@ function sprite(key){if(cache[key])return cache[key];
  return cache[key]=cv}
 export function drawChar(g,c){const x=Math.round(c.x),y=Math.round(c.y);r(g,'#00000066',x-8,y-1,16,3);
  g.drawImage(sprite([c.look,c.blink>0?1:0,c.bob,c.leg,c.arm>0?1:0].join()),x-12,y-34)}
-export function drawCable(g,c){const x0=Math.round(c.x)+7,y0=Math.round(c.y)-21+c.bob,x1=IPOD.x+4,y1=IPOD.y-1,cx=(x0+x1)/2,cy=Math.max(y0,y1)+18;
- for(let i=0;i<=44;i++){const s=i/44,u=1-s;r(g,'#14101c',(u*u*x0+2*u*s*cx+s*s*x1)|0,(u*u*y0+2*u*s*cy+s*s*y1)|0,1,1)}}
+export function drawCable(g,c){const x=Math.round(c.x),y=Math.round(c.y),px=x-9,py=y-25+c.bob;
+ r(g,'#20202c',px,py,7,11);r(g,'#d8d8e4',px+1,py+1,5,9);r(g,'#151827',px+1,py+1,5,4);r(g,'#a8e0a8',px+2,py+2,3,2);r(g,'#999bad',px+2,py+6,3,3);
+ r(g,'#f0b890',px+4,py+8,3,2);r(g,'#a8407c',px,py,7,1)}
