@@ -1,4 +1,4 @@
-import {W,H,IPOD,initRoom,drawBack,drawSky,drawFront,drawAmbient,drawIpod} from './room.js';
+import {W,H,initRoom,drawBack,drawSky,drawFront,drawAmbient,setWeather} from './room.js';
 import {createChar,updateChar,drawChar,drawCable} from './character.js';
 import {VINYLS,drawVinyls,vRect} from './vinyl.js';
 import * as sp from './spotify.js';
@@ -13,7 +13,7 @@ cv.addEventListener('pointerup',e=>{if(e.pointerType==='touch')mx=my=-1});
 cv.addEventListener('pointerdown',e=>{pos(e);if(anyOpen())return;
  const v=VINYLS.find(v=>!v.decor&&inR(mx,my,vRect(v)));
  if(v){const b=cv.getBoundingClientRect(),k=b.width/W;openAlbum(v,{x:b.left+v.x*k,y:b.top+(v.y-4)*k,w:20*k,h:20*k})}
- else if(inR(mx,my,IPOD,6))openIpod()});
+ else if(inR(mx,my,{x:ch.x-12,y:ch.y-36,w:16,h:16},5))openIpod()});
 const map={arrowleft:'left',a:'left',arrowright:'right',d:'right',arrowup:'up',w:'up',arrowdown:'down',s:'down'};
 addEventListener('keydown',e=>{const k=e.key.toLowerCase();
  if(k==='escape')return closeAll();
@@ -27,8 +27,8 @@ function frame(ms){const t=ms/1000,dt=Math.min(.05,t-last);last=t;
  const open=anyOpen(),playing=sp.state.playing;
  updateChar(ch,dt,open?{}:keys,playing);
  for(const v of VINYLS)if(!v.decor)v.hover+=(((!open&&inR(mx,my,vRect(v)))?1:0)-v.hover)*Math.min(1,dt*12);
- const hotI=!open&&inR(mx,my,IPOD,6);
+ const hotI=!open&&inR(mx,my,{x:ch.x-12,y:ch.y-36,w:16,h:16},5);
  cv.style.cursor=hotI||VINYLS.some(v=>!v.decor&&v.hover>.5)?'pointer':'default';
- drawBack(g);drawSky(g,t);drawFront(g);drawVinyls(g);drawChar(g,ch);drawCable(g,ch);
- drawIpod(g,t,!sp.state.connected?0:playing?2:1,hotI);drawAmbient(g,t);renderIpod(t);requestAnimationFrame(frame)}
+ drawBack(g);drawSky(g,t);drawFront(g);drawVinyls(g);drawChar(g,ch);drawCable(g,ch);drawAmbient(g,t);renderIpod(t);requestAnimationFrame(frame)}
+document.querySelectorAll('[data-weather]').forEach(b=>b.addEventListener('click',()=>{setWeather(b.dataset.weather);document.querySelectorAll('[data-weather]').forEach(x=>x.classList.toggle('active',x===b))}));
 initRoom();initUI();fit();addEventListener('resize',fit);sp.init();requestAnimationFrame(frame);
