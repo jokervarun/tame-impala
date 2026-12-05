@@ -41,7 +41,8 @@ export const state = {
     pos: 0,
     dur: 0,
     stamp: 0,
-    user: null
+    user: null,
+    volume: 60
 };
 
 export const isConfigured = () =>
@@ -366,7 +367,7 @@ function makePlayer() {
 
         name: 'Little Listening Room',
 
-        volume: 0.6,
+        volume: state.volume / 100,
 
         getOAuthToken: callback => {
 
@@ -502,6 +503,13 @@ export const next = () =>
 
 export const prev = () =>
     player?.previousTrack();
+
+export async function setVolume(value) {
+    const volume = Math.max(0, Math.min(100, Number(value) || 0));
+    state.volume = volume;
+    if (player) await player.setVolume(volume / 100);
+    emit('state');
+}
 
 // ============================================
 // MUSIC LIBRARY
