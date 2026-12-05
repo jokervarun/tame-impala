@@ -1,160 +1,54 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="en">
 <head>
-<meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
-<meta name="theme-color" content="#171321">
-<title>ROOM TONE — a little record room</title>
-<style>
-:root{color-scheme:dark;--ink:#f7e9c8;--muted:#c0ae9c;--panel:#211c2b;--pink:#ff8c9b;--gold:#ffcf79}
-*{box-sizing:border-box}html,body{margin:0;min-height:100%;background:#171321;color:var(--ink);font-family:ui-monospace,SFMono-Regular,Menlo,monospace}body{min-height:100svh;display:grid;place-items:center;padding:24px 18px 34px;background:radial-gradient(ellipse at 50% 25%,#382b43 0,#211b2b 48%,#15121d 100%)}
-main{width:min(100%,1100px);display:grid;gap:14px}.topline{display:flex;align-items:end;justify-content:space-between;gap:14px;padding:0 2px}.eyebrow{font-size:10px;letter-spacing:.22em;color:#d4a9a0;text-transform:uppercase}.topline h1{font-size:clamp(19px,3vw,28px);letter-spacing:.08em;margin:7px 0 0}.hint{font-size:11px;color:var(--muted);text-align:right;line-height:1.6}.game-frame{position:relative;border:1px solid #665366;background:#211a29;box-shadow:0 18px 60px #08070c99,0 0 0 5px #17131d;overflow:hidden}.scene-wrap{position:relative;width:100%;aspect-ratio:3/2}.scene-wrap canvas{display:block;width:100%;height:100%;image-rendering:pixelated;image-rendering:crisp-edges}.scene-hint{position:absolute;left:14px;top:12px;padding:7px 9px;background:#171321c9;border:1px solid #ffffff20;color:#f1d8ae;font-size:10px;letter-spacing:.08em;pointer-events:none}.album-hit{position:absolute;left:72.4%;top:38.2%;width:7.8%;height:19%;border:0;background:transparent;cursor:pointer;touch-action:manipulation}.album-hit:focus-visible{outline:2px solid #fff2a1;outline-offset:3px}.album-hit:hover{filter:drop-shadow(0 0 9px #ffcf79)}.player{display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:14px;padding:12px 14px;background:#211c2b;border:1px solid #4d4054}.play{width:42px;height:42px;border:1px solid #a47791;background:#38283e;color:#ffe9ca;font:inherit;cursor:pointer}.play:hover,.upload:hover{background:#54394e}.track{min-width:0}.track strong{display:block;font-size:11px;letter-spacing:.08em}.track small{display:block;margin-top:5px;color:var(--muted);font-size:10px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.upload{border:1px solid #665366;background:#2c2434;color:var(--ink);padding:10px 12px;font:inherit;font-size:10px;cursor:pointer}.file-input{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;clip-path:inset(50%)}.footer{display:flex;justify-content:space-between;gap:10px;color:#a99aab;font-size:10px;line-height:1.6}.footer span:last-child{text-align:right}audio{display:none}
-.modal{position:fixed;inset:0;z-index:5;display:grid;place-items:center;padding:20px;background:#100d17dc;backdrop-filter:blur(5px)}.modal[hidden]{display:none}.album-card{position:relative;width:min(410px,90vw);padding:18px;background:#27202e;border:1px solid #806779;box-shadow:0 20px 70px #000b;text-align:center}.close{position:absolute;right:9px;top:8px;width:34px;height:34px;border:1px solid #725c70;background:#342a3a;color:var(--ink);font:inherit;font-size:18px;cursor:pointer}.cover{width:min(100%,350px);aspect-ratio:1;margin:22px auto 16px;display:block;image-rendering:pixelated;border:1px solid #a77c8b}.album-card h2{margin:0;font-size:16px;letter-spacing:.1em}.album-card p{color:var(--muted);font-size:11px;line-height:1.6}.modal-play{border:1px solid #a47791;background:#38283e;color:#ffe9ca;padding:11px 16px;font:inherit;font-size:10px;letter-spacing:.08em;cursor:pointer}
-@media(max-width:600px){body{padding:16px 10px 22px}.topline{align-items:start}.hint{max-width:145px;font-size:9px}.scene-hint{top:7px;left:7px;padding:5px 6px;font-size:8px}.player{gap:9px;padding:10px}.track strong{font-size:10px}.track small{font-size:9px}.upload{padding:9px 8px;font-size:9px}.footer{font-size:9px}}
-@media(prefers-reduced-motion:reduce){*{scroll-behavior:auto!important}}
-</style>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#171321">
+  <title>Little Listening Room</title>
+  <link rel="stylesheet" href="css/style.css">
+  <link rel="stylesheet" href="css/animations.css">
 </head>
 <body>
-<main>
-  <header class="topline"><div><div class="eyebrow">a tiny bedroom listening club</div><h1>ROOM TONE <span aria-hidden="true">✳</span></h1></div><div class="hint">The room is yours.<br>Find a record to begin.</div></header>
-  <section class="game-frame" aria-label="Interactive pixel-art bedroom">
-    <div class="scene-wrap" id="sceneWrap">
-      <canvas id="scene" width="960" height="640" aria-label="A cozy pixel-art bedroom with a person wearing headphones and a Tame Impala record on the shelf"></canvas>
-      <div class="scene-hint" id="sceneHint">✦ HOVER THE RECORD</div>
-      <button class="album-hit" id="albumHit" type="button" aria-label="Open the Tame Impala Currents record"></button>
-    </div>
-  </section>
-  <section class="player" aria-label="Music player">
-    <button class="play" id="playBtn" type="button" aria-label="Play music" title="Play / pause">▶</button>
-    <div class="track"><strong id="trackName">NO TAPE IN THE PLAYER</strong><small id="trackStatus">Choose an audio file to bring the headphones to life.</small></div>
-    <label class="upload" for="audioFile">LOAD A SONG</label><input class="file-input" id="audioFile" type="file" accept="audio/*">
-    <audio id="audio" preload="metadata"></audio>
-  </section>
-  <footer class="footer"><span>ONE ROOM · ONE RECORD · YOUR SOUNDTRACK</span><span>Pixel art made for this little room</span></footer>
-</main>
-<div class="modal" id="albumModal" role="dialog" aria-modal="true" aria-labelledby="albumTitle" hidden>
-  <div class="album-card"><button class="close" id="closeModal" type="button" aria-label="Close album">×</button><canvas class="cover" id="cover" width="350" height="350" aria-label="Original pixel-art interpretation of a psychedelic album cover"></canvas><h2 id="albumTitle">CURRENTS</h2><p>TAME IMPALA · 2015<br>A little pixel-art tribute. Load your own track below to listen along.</p><button class="modal-play" id="modalPlay" type="button">▶ &nbsp; PLAY YOUR SONG</button></div>
-</div>
-<script>
-(() => {
-  const canvas = document.getElementById('scene');
-  const ctx = canvas.getContext('2d');
-  const cover = document.getElementById('cover');
-  const coverCtx = cover.getContext('2d');
-  const hit = document.getElementById('albumHit');
-  const modal = document.getElementById('albumModal');
-  const audio = document.getElementById('audio');
-  const fileInput = document.getElementById('audioFile');
-  const playBtn = document.getElementById('playBtn');
-  const trackName = document.getElementById('trackName');
-  const trackStatus = document.getElementById('trackStatus');
-  const hint = document.getElementById('sceneHint');
-  let hovered = false;
-  let opened = false;
-  let startedAt = performance.now();
-  let objectUrl = '';
-  const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
-  const rect = (g,x,y,w,h,color) => { g.fillStyle=color; g.fillRect(Math.round(x),Math.round(y),Math.round(w),Math.round(h)); };
-
-  function drawRoom(now) {
-    const t = reducedMotion ? 0 : now / 1000;
-    ctx.imageSmoothingEnabled = false;
-    // Walls, floor, and chunky pixel shadows
-    rect(ctx,0,0,960,640,'#4b3546'); rect(ctx,0,0,960,455,'#503a4a');
-    rect(ctx,0,438,960,202,'#9b655c'); rect(ctx,0,438,960,10,'#d28b6e');
-    for(let x=0;x<960;x+=64){rect(ctx,x,448,2,192,'#81524f');}
-    for(let y=484;y<640;y+=48) rect(ctx,0,y,960,2,'#875751');
-    // Warm window and night sky
-    rect(ctx,82,72,225,178,'#332c48');rect(ctx,91,81,207,158,'#f1ae83');rect(ctx,99,89,191,142,'#77749b');
-    rect(ctx,108,98,173,126,'#6d7395');rect(ctx,130,113,10,10,'#f8e2a8');rect(ctx,247,133,8,8,'#f8e2a8');rect(ctx,180,102,6,6,'#ffe9b5');
-    rect(ctx,188,89,10,143,'#503b50');rect(ctx,99,154,191,9,'#503b50');rect(ctx,75,246,240,12,'#d18a70');
-    // Wall posters and little room details
-    rect(ctx,365,82,112,123,'#d9b393');rect(ctx,373,90,96,107,'#413950');rect(ctx,384,100,74,79,'#ee987c');rect(ctx,394,108,57,9,'#f6ce8e');rect(ctx,405,126,37,8,'#a86676');rect(ctx,391,150,62,8,'#f2c583');rect(ctx,401,171,45,5,'#fff0c8');
-    rect(ctx,505,98,84,108,'#d8c49c');rect(ctx,513,106,68,92,'#765b79');rect(ctx,521,114,52,10,'#ffb378');rect(ctx,521,132,52,8,'#3f4b65');rect(ctx,529,152,36,26,'#d77b70');
-    // Shelf, records, and the featured album slot
-    rect(ctx,638,177,260,14,'#613c39');rect(ctx,650,190,236,10,'#3d2c37');
-    rect(ctx,661,130,33,47,'#d58b7a');rect(ctx,665,134,25,39,'#43364e');rect(ctx,671,139,14,20,'#f1c276');
-    rect(ctx,702,121,34,56,'#9b7590');rect(ctx,706,125,26,48,'#49344c');rect(ctx,711,131,16,30,'#ce927a');
-    rect(ctx,746,116,43,61,'#f3d09a');rect(ctx,750,120,35,53,'#bf5f70');rect(ctx,755,126,25,18,'#f5ba85');rect(ctx,758,150,20,16,'#42445c');
-    rect(ctx,794,129,30,48,'#73868a');rect(ctx,798,133,22,40,'#384a52');
-    // Stacked books and clutter on the shelf
-    rect(ctx,839,157,31,9,'#e1aa75');rect(ctx,844,147,31,9,'#758183');rect(ctx,850,137,28,9,'#c36e70');
-    // Desk + lamp
-    rect(ctx,630,330,285,18,'#80504a');rect(ctx,650,348,18,104,'#5d3c41');rect(ctx,880,348,18,104,'#5d3c41');
-    rect(ctx,663,309,42,21,'#b27b68');rect(ctx,670,303,29,8,'#e7bd8e');rect(ctx,674,281,6,24,'#dfb87f');rect(ctx,655,268,43,15,'#edc68d');rect(ctx,663,261,27,8,'#ffe0a2');
-    rect(ctx,718,316,72,14,'#c38b72');rect(ctx,725,307,45,9,'#e4be8b');rect(ctx,809,319,56,11,'#484455');rect(ctx,816,310,41,9,'#7e7381');
-    // Bed and rumpled blanket
-    rect(ctx,88,372,414,114,'#493549');rect(ctx,72,353,425,42,'#ead0ad');rect(ctx,83,363,146,25,'#f5dfbd');rect(ctx,92,391,382,76,'#7e627f');
-    rect(ctx,105,399,91,18,'#ad8392');rect(ctx,196,401,77,34,'#655671');rect(ctx,273,394,103,34,'#98768a');rect(ctx,371,407,93,26,'#6c596f');rect(ctx,127,438,84,22,'#826681');rect(ctx,219,430,121,30,'#a77b83');rect(ctx,350,438,100,20,'#68556b');
-    // Messy clothes pile and scattered books
-    rect(ctx,510,412,62,31,'#587078');rect(ctx,527,398,41,23,'#79858a');rect(ctx,493,435,71,22,'#bd776e');rect(ctx,568,429,57,26,'#d9ae76');
-    rect(ctx,339,504,92,12,'#d2a06c');rect(ctx,350,493,72,11,'#7f687b');rect(ctx,747,488,104,13,'#c98770');rect(ctx,760,476,87,12,'#e4bc82');
-    // Person sitting on the floor, animated bob while listening
-    const bob = audio.paused || reducedMotion ? 0 : Math.round(Math.sin(t*7)*2);
-    // legs / trousers
-    rect(ctx,535,469+bob,86,54,'#393b54');rect(ctx,544,510+bob,75,24,'#34334b');rect(ctx,614,494+bob,51,30,'#35354c');
-    rect(ctx,526,524+bob,87,20,'#574453');rect(ctx,607,521+bob,69,20,'#574453');
-    // body / shirt
-    rect(ctx,548,379+bob,100,96,'#d47c6d');rect(ctx,536,399+bob,26,72,'#c76d66');rect(ctx,632,394+bob,25,68,'#d47c6d');
-    rect(ctx,562,390+bob,68,12,'#eea17a');rect(ctx,562,416+bob,72,8,'#b96767');
-    // neck and face
-    rect(ctx,574,350+bob,48,42,'#e8ae83');rect(ctx,563,310+bob,75,67,'#f0bd91');
-    rect(ctx,556,322+bob,10,39,'#d9957c');rect(ctx,635,322+bob,10,39,'#d9957c');
-    // hair
-    rect(ctx,558,304+bob,75,17,'#392b3b');rect(ctx,552,312+bob,13,35,'#392b3b');rect(ctx,620,309+bob,18,28,'#392b3b');rect(ctx,570,297+bob,49,12,'#493247');
-    // headphones, ear cups pulse with the music
-    const pulse = !audio.paused && !reducedMotion && Math.round((Math.sin(t*10)+1)*1.5);
-    rect(ctx,557,320+bob,8,35,'#252432');rect(ctx,553-pulse,333+bob,10+pulse*2,19,'#ffbf72');rect(ctx,634,319+bob,8,36,'#252432');rect(ctx,634,333+bob,10+pulse*2,19,'#ffbf72');
-    rect(ctx,566,302+bob,58,8,'#252432');rect(ctx,570,298+bob,48,6,'#e8b56e');
-    // eyes + tiny smile
-    rect(ctx,576,339+bob,6,7,'#392b3b');rect(ctx,608,339+bob,6,7,'#392b3b');rect(ctx,589,359+bob,18,4,'#a75760');
-    // hands and handheld music player
-    rect(ctx,642,454+bob,26,15,'#e8ae83');rect(ctx,669,456+bob,26,14,'#e8ae83');
-    rect(ctx,666,441+bob,36,48,'#474354');rect(ctx,670,445+bob,28,39,'#2d3344');rect(ctx,674,450+bob,20,13,'#82b1a1');rect(ctx,677,469+bob,4,4,'#e9c67f');rect(ctx,686,469+bob,4,4,'#e9c67f');
-    // stepped headphone cable from ear down to the player
-    const cord='#f1d28d';rect(ctx,640,351+bob,3,83,cord);rect(ctx,640,431+bob,20,3,cord);rect(ctx,657,431+bob,3,15,cord);rect(ctx,657,444+bob,13,3,cord);
-    // Small plants and floor sparkle
-    rect(ctx,891,286,13,45,'#72503f');rect(ctx,876,318,44,15,'#b97462');rect(ctx,873,281,12,24,'#78a17d');rect(ctx,886,267,12,29,'#91b586');rect(ctx,900,279,13,26,'#6f9975');
-    rect(ctx,42,546,6,6,'#f0c77c');rect(ctx,86,578,4,4,'#ffe0a0');rect(ctx,716,570,5,5,'#f0c77c');
-    // Record rises out of its sleeve when hovered
-    const lift = hovered ? 13 : 0;
-    rect(ctx,699,223-lift,104,104,'#302637');rect(ctx,704,228-lift,94,94,'#171722');
-    // original psychedelic currents-inspired art, not copied album artwork
-    rect(ctx,709,233-lift,84,84,'#ee8a69');rect(ctx,709,233-lift,84,16,'#f4b77a');rect(ctx,709,249-lift,84,13,'#de7180');rect(ctx,709,262-lift,84,13,'#8b627e');rect(ctx,709,275-lift,84,13,'#525e79');rect(ctx,709,288-lift,84,13,'#384d68');rect(ctx,709,301-lift,84,16,'#293a52');
-    for(let i=0;i<8;i++){const xx=713+i*10;rect(ctx,xx,238-lift,3,5,'#ffe3a2');rect(ctx,xx+4,255-lift,3,5,'#f6c184');rect(ctx,xx,273-lift,3,5,'#e6a188');rect(ctx,xx+4,291-lift,3,5,'#a5a2aa');}
-    rect(ctx,744,262-lift,11,45,'#312a43');rect(ctx,739,272-lift,22,5,'#f5d399');rect(ctx,735,284-lift,31,5,'#f5d399');rect(ctx,743,297-lift,14,5,'#f5d399');
-    rect(ctx,695,324-lift,111,8,'#6e4845');rect(ctx,690,331-lift,122,8,'#d1916a');
-    // Hover caption
-    if(hovered){rect(ctx,680,208-lift,143,14,'#241c2c');ctx.fillStyle='#ffe5ad';ctx.font='10px monospace';ctx.fillText('TAME IMPALA · CURRENTS',686,219-lift);}
-    requestAnimationFrame(drawRoom);
-  }
-  function drawCover(){
-    const g=coverCtx;g.imageSmoothingEnabled=false;rect(g,0,0,350,350,'#ed916b');
-    const bands=['#f5b879','#df7180','#a96b83','#6e6f8c','#455d79','#304b67','#293b55'];
-    bands.forEach((c,i)=>rect(g,0,25+i*42,350,42,c));
-    for(let y=0;y<350;y+=12)for(let x=0;x<350;x+=12){if(((x*3+y*5)%7)<2)rect(g,x+((y/12)%2)*4,y,4,4,'#ffe3a455');}
-    // abstract current/wave motif
-    for(let i=0;i<8;i++){const yy=100+i*18;rect(g,52+i*12,yy,235-i*24,7,i%2?'#f7d29a':'#392f4b');rect(g,68+i*11,yy+8,205-i*22,4,'#f2b178');}
-    rect(g,89,66,172,7,'#2c2d43');rect(g,103,56,144,6,'#2c2d43');
-    g.fillStyle='#fff0c9';g.font='bold 17px monospace';g.textAlign='center';g.fillText('TAME IMPALA',175,314);g.font='bold 22px monospace';g.fillText('CURRENTS',175,337);g.textAlign='start';
-  }
-  function openModal(){opened=true;modal.hidden=false;document.getElementById('closeModal').focus();}
-  function closeModal(){opened=false;modal.hidden=true;hit.focus();}
-  function togglePlayback(){if(!audio.src){fileInput.click();return;}if(audio.paused)audio.play().catch(()=>{trackStatus.textContent='Tap play again to start your song.';});else audio.pause();}
-  hit.addEventListener('pointerenter',()=>{hovered=true;hint.textContent='✦ CLICK TO OPEN THE RECORD';});
-  hit.addEventListener('pointerleave',()=>{hovered=false;hint.textContent='✦ HOVER THE RECORD';});
-  hit.addEventListener('focus',()=>{hovered=true;});hit.addEventListener('blur',()=>{hovered=false;});hit.addEventListener('click',openModal);
-  document.getElementById('closeModal').addEventListener('click',closeModal);
-  modal.addEventListener('click',e=>{if(e.target===modal)closeModal();});
-  document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!modal.hidden)closeModal();});
-  document.getElementById('modalPlay').addEventListener('click',()=>{closeModal();togglePlayback();});
-  playBtn.addEventListener('click',togglePlayback);
-  fileInput.addEventListener('change',()=>{const file=fileInput.files&&fileInput.files[0];if(!file)return;if(objectUrl)URL.revokeObjectURL(objectUrl);objectUrl=URL.createObjectURL(file);audio.src=objectUrl;trackName.textContent=file.name.replace(/\.[^.]+$/,'').toUpperCase();trackStatus.textContent='YOUR SONG · READY WHEN YOU ARE';audio.play().catch(()=>{});});
-  audio.addEventListener('play',()=>{playBtn.textContent='Ⅱ';playBtn.setAttribute('aria-label','Pause music');trackStatus.textContent='NOW PLAYING · HEADPHONES ON';});
-  audio.addEventListener('pause',()=>{playBtn.textContent='▶';playBtn.setAttribute('aria-label','Play music');if(audio.src)trackStatus.textContent='PAUSED · PICK UP WHERE YOU LEFT OFF';});
-  audio.addEventListener('ended',()=>{trackStatus.textContent='THAT WAS NICE · PLAY IT AGAIN?';});
-  drawCover();requestAnimationFrame(drawRoom);
-})();
-</script>
+  <main class="world" aria-label="Little Listening Room interactive bedroom">
+    <canvas id="room" aria-label="Pixel-art bedroom. Explore with your mouse, or use WASD and arrow keys to move."></canvas>
+    <div class="room-title"><span class="tiny-star">✦</span><span>LITTLE LISTENING ROOM</span><small>BEDROOM 01 · AFTER HOURS</small></div>
+    <div class="room-help" id="roomHelp"><b>WASD / ARROWS</b> move <i>·</i> <b>CLICK</b> objects <i>·</i> <b>ESC</b> close</div>
+    <div class="toast" id="toast" role="status" aria-live="polite"></div>
+    <button class="hotspot-label vinyl-label" id="vinylHotspot" type="button" aria-label="Pick up Tame Impala Currents vinyl"><span>▣</span> CURRENTS <small>↵ OPEN</small></button>
+    <button class="hotspot-label ipod-label" id="ipodHotspot" type="button" aria-label="Open the iPod and music player"><span>◉</span> MUSIC <small>↵ OPEN</small></button>
+    <button class="sound-label" id="connectShortcut" type="button" aria-label="Open Spotify music system">♫ <span id="connectLabel">CONNECT SPOTIFY</span></button>
+    <section class="overlay album-overlay" id="albumOverlay" aria-hidden="true">
+      <div class="album-dialog pixel-panel" role="dialog" aria-modal="true" aria-labelledby="albumTitle">
+        <button class="icon-button close-button" data-close aria-label="Close album">×</button>
+        <div class="album-art-wrap"><canvas id="albumArt" width="240" height="240" aria-label="Pixel art Currents-inspired album sleeve"></canvas><div class="record-disc" id="recordDisc" aria-hidden="true"><div class="record-label"></div></div></div>
+        <div class="album-copy"><p class="eyebrow">VINYL SELECTION · 001</p><h1 id="albumTitle">CURRENTS</h1><p class="artist">TAME IMPALA <span>·</span> 2015</p><p class="album-note">An original pixel-art tribute to the record that lives on this shelf.</p><button class="primary-button" id="albumListen">♫ &nbsp; FIND IT ON SPOTIFY</button></div>
+      </div>
+    </section>
+    <section class="overlay music-overlay" id="musicOverlay" aria-hidden="true">
+      <div class="music-dialog pixel-panel" role="dialog" aria-modal="true" aria-labelledby="musicTitle">
+        <button class="icon-button close-button" data-close aria-label="Close music player">×</button>
+        <header class="music-header"><div class="eyebrow">YOUR ROOM · YOUR SOUND</div><h2 id="musicTitle">THE LITTLE IPOD</h2></header>
+        <div class="music-layout">
+          <div class="ipod-device">
+            <div class="ipod-screen"><div class="ipod-top"><span id="spotifyStatus">NOT CONNECTED</span><span>♫</span></div><div class="now-playing-art" id="nowPlayingArt">♪</div><strong id="nowPlayingTitle">Pick a song</strong><small id="nowPlayingArtist">Connect Spotify to begin</small><div class="progress-track"><span id="trackProgress"></span></div></div>
+            <div class="ipod-wheel"><button id="previousTrack" aria-label="Previous track">|◀</button><button id="ipodPlay" class="wheel-play" aria-label="Play">▶</button><button id="nextTrack" aria-label="Next track">▶|</button><button id="openSpotifyBrowse" class="wheel-menu">MENU</button></div>
+          </div>
+          <div class="browse-area">
+            <div class="spotify-actions"><button class="primary-button" id="spotifyConnect">CONNECT SPOTIFY</button><button class="quiet-button" id="spotifyDisconnect" hidden>DISCONNECT</button></div>
+            <p class="status-message" id="spotifyMessage">Connect your Spotify Premium account to browse and play music in this room.</p>
+            <div class="browse-tools" id="browseTools" hidden><form id="searchForm" class="search-form"><input id="searchInput" type="search" placeholder="Songs, artists, albums…" aria-label="Search Spotify"><button class="primary-button">SEARCH</button></form><div class="browse-tabs"><button class="tab active" data-tab="playlists">PLAYLISTS</button><button class="tab" data-tab="search">SEARCH RESULTS</button></div><div class="browse-list" id="browseList" aria-live="polite"><p class="quiet-copy">Your playlists will show here.</p></div><button class="quiet-button embed-toggle" id="embedToggle" hidden>OPEN SPOTIFY EMBED</button><div class="embed-wrap" id="embedWrap" hidden></div></div>
+            <p class="premium-note">Spotify Premium is required for in-room playback. Playback is controlled by Spotify; this room does not analyze audio.</p>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+  <script src="js/config.js"></script>
+  <script src="js/character.js"></script>
+  <script src="js/vinyl.js"></script>
+  <script src="js/room.js"></script>
+  <script src="js/spotify.js"></script>
+  <script src="js/interactions.js"></script>
+  <script src="js/main.js"></script>
 </body>
 </html>

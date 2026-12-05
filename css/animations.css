@@ -1,0 +1,2 @@
+@keyframes record-spin{to{transform:rotate(360deg)}}
+@keyframes pixel-twinkle{0%,100%{opacity:.55}50%{opacity:1}}
