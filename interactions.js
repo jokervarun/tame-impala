@@ -36,7 +36,7 @@ export function initUI(){
  $('album-play').onclick=()=>playUri(cur.uri);
  const need=f=>()=>sp.state.connected?f():toast('Connect Spotify first');
  $('btn-play').onclick=need(()=>sp.toggle());$('btn-next').onclick=need(()=>sp.next());$('btn-prev').onclick=need(()=>sp.prev());
- $('btn-conn').onclick=()=>sp.state.connected?sp.disconnect():sp.isConfigured()?sp.login():toast('Set your Client ID in js/spotify.js (see SETUP.md)');
+ $('btn-conn').onclick=()=>sp.state.connected?sp.disconnect():sp.isConfigured()?sp.login():toast('Set your Client ID in spotify.js (see SETUP.md)');
  $('volume').value=sp.state.volume;$('volume-value').textContent=sp.state.volume+'%';
  $('volume').oninput=()=>{$('volume-value').textContent=$('volume').value+'%';sp.setVolume($('volume').value).catch(e=>toast(e.message))};
  $('btn-lib').onclick=()=>{$('browse').classList.toggle('hidden');if(!$('browse').classList.contains('hidden'))tab('pl')};
